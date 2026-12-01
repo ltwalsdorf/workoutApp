@@ -45,7 +45,9 @@ export interface Category {
 }
 
 export interface Routine {
-  templateIds: string[]
+  id: string
+  name: string
+  templateIds: string[] // a template may appear more than once (e.g. A, B, A)
   next: number // index into templateIds of the recommended template
 }
 
@@ -67,19 +69,20 @@ export interface Workout {
 }
 
 export interface Data {
-  version: 1
+  version: 2
   exercises: Exercise[]
   templates: Template[]
   categories: Category[]
-  routine?: Routine
+  routines: Routine[]
   workouts: Workout[]
 }
 
 export const emptyData = (): Data => ({
-  version: 1,
+  version: 2,
   exercises: [],
   templates: [],
   categories: [],
+  routines: [],
   workouts: [],
 })
 
@@ -127,62 +130,60 @@ export function lastValues(
 export const logCount = (d: Data, templateId: string) =>
   d.workouts.filter(w => w.finishedAt && w.templateId === templateId).length
 
-export function recommended(d: Data): Template | undefined {
-  const r = d.routine
-  if (!r?.templateIds.length) return undefined
+/** The most recent time a template was finished (ISO), if ever. */
+export const lastDone = (d: Data, templateId: string) =>
+  d.workouts
+    .filter(w => w.finishedAt && w.templateId === templateId)
+    .reduce<string | undefined>((latest, w) => (!latest || w.startedAt > latest ? w.startedAt : latest), undefined)
+
+export function recommended(d: Data, r: Routine): Template | undefined {
+  if (!r.templateIds.length) return undefined
   return d.templates.find(t => t.id === r.templateIds[r.next % r.templateIds.length])
 }
 
-export function skipRecommended(d: Data) {
-  const r = d.routine
-  if (r?.templateIds.length) r.next = (r.next + 1) % r.templateIds.length
+export function skipRecommended(r: Routine) {
+  if (r.templateIds.length) r.next = (r.next + 1) % r.templateIds.length
 }
 
-export function setRoutine(d: Data, templateIds: string[]) {
-  const current = recommended(d)?.id
-  const keep = current ? templateIds.indexOf(current) : -1
-  d.routine = templateIds.length ? { templateIds, next: Math.max(keep, 0) } : undefined
+export function addRoutine(d: Data, name: string, templateIds: string[] = []): Routine {
+  const r: Routine = { id: newId(), name, templateIds, next: 0 }
+  d.routines.push(r)
+  return r
 }
 
-// Routine editing. A template may appear more than once (e.g. A, B, A); `next` stays on the same entry.
+// Routine editing keeps `next` on the same entry.
 
-export function routineAdd(d: Data, templateId: string) {
-  if (d.routine) d.routine.templateIds.push(templateId)
-  else d.routine = { templateIds: [templateId], next: 0 }
-}
+export const routineAdd = (r: Routine, templateId: string) => void r.templateIds.push(templateId)
 
-export function routineMove(d: Data, i: number, by: -1 | 1) {
-  const r = d.routine
+export function routineMove(r: Routine, i: number, by: -1 | 1) {
   const to = i + by
-  if (!r || to < 0 || to >= r.templateIds.length) return
+  if (to < 0 || to >= r.templateIds.length) return
   ;[r.templateIds[i], r.templateIds[to]] = [r.templateIds[to], r.templateIds[i]]
   if (r.next === i) r.next = to
   else if (r.next === to) r.next = i
 }
 
-/** Removing the next entry makes the one after it next. Removing the last entry clears the routine. */
-export function routineRemove(d: Data, i: number) {
-  const r = d.routine
-  if (!r) return
+/** Removing the next entry makes the one after it next. An emptied routine stays, ready for new entries. */
+export function routineRemove(r: Routine, i: number) {
   r.templateIds.splice(i, 1)
-  if (!r.templateIds.length) return void (d.routine = undefined)
   if (i < r.next) r.next--
-  r.next %= r.templateIds.length
+  r.next = r.templateIds.length ? r.next % r.templateIds.length : 0
 }
 
-export function routineSetNext(d: Data, i: number) {
-  if (d.routine && i >= 0 && i < d.routine.templateIds.length) d.routine.next = i
+export function routineSetNext(r: Routine, i: number) {
+  if (i >= 0 && i < r.templateIds.length) r.next = i
 }
 
-/** Finished workouts keep their copied name and targets; the template leaves the routine. */
+/** Finished workouts keep their copied name and targets; the template leaves every routine. */
 export function deleteTemplate(d: Data, id: string) {
   d.templates = d.templates.filter(t => t.id !== id)
-  const r = d.routine
-  if (!r) return
-  const kept = r.templateIds.filter(t => t !== id)
-  // Entries kept before the recommended slot = its new index (or the next one's, if it was deleted).
-  const next = r.templateIds.slice(0, r.next).filter(t => t !== id).length
-  d.routine = kept.length ? { templateIds: kept, next: next % kept.length } : undefined
+  for (const r of d.routines) {
+    const kept = r.templateIds.filter(t => t !== id)
+    // Entries kept before the recommended slot = its new index (or the next one's, if it was deleted).
+    const next = r.templateIds.slice(0, r.next).filter(t => t !== id).length
+    r.templateIds = kept
+    r.next = kept.length ? next % kept.length : 0
+  }
 }
 
 /**
@@ -251,13 +252,13 @@ export function startWorkout(d: Data, from: StartFrom, now = new Date().toISOStr
   return w
 }
 
-/** Finishing the recommended template (however it was started) advances the routine. */
+/** Finishing a template advances every routine it's next in, however the workout was started. */
 export function finishWorkout(d: Data, now = new Date().toISOString()) {
   const w = inProgress(d)
   if (!w) return
-  const wasRecommended = w.templateId != null && w.templateId === recommended(d)?.id
+  const advance = w.templateId ? d.routines.filter(r => recommended(d, r)?.id === w.templateId) : []
   w.finishedAt = now
-  if (wasRecommended) skipRecommended(d)
+  advance.forEach(skipRecommended)
 }
 
 export function discardWorkout(d: Data) {
@@ -314,15 +315,23 @@ export function parseBackup(json: string): Data {
   } catch {
     throw new Error("This file isn't a Lift backup (not valid JSON).")
   }
-  const o = d as Partial<Data>
-  if (!o || typeof o !== 'object' || o.version !== 1) throw new Error("This file isn't a Lift backup.")
-  for (const key of ['exercises', 'templates', 'categories', 'workouts'] as const) {
+  const o = d as Omit<Partial<Data>, 'version'> & { version?: number; routine?: Omit<Routine, 'id' | 'name'> }
+  if (!o || typeof o !== 'object' || (o.version !== 1 && o.version !== 2)) throw new Error("This file isn't a Lift backup.")
+  if (o.version === 1) {
+    // Version 1 had at most one unnamed routine.
+    const r = o.routine
+    if (r != null && !(Array.isArray(r.templateIds) && Number.isInteger(r.next)))
+      throw new Error('Backup has a damaged routine.')
+    o.routines = r ? [{ id: newId(), name: 'My routine', templateIds: r.templateIds, next: r.next }] : []
+    delete o.routine
+    o.version = 2
+  }
+  for (const key of ['exercises', 'templates', 'categories', 'routines', 'workouts'] as const) {
     if (!Array.isArray(o[key])) throw new Error(`Backup is missing its ${key} list.`)
     if (!o[key]!.every((x: { id?: unknown }) => typeof x?.id === 'string'))
       throw new Error(`Backup has a damaged entry in ${key}.`)
   }
-  const r = o.routine
-  if (r != null && !(Array.isArray(r.templateIds) && Number.isInteger(r.next)))
+  if (!o.routines!.every(r => Array.isArray(r.templateIds) && Number.isInteger(r.next)))
     throw new Error('Backup has a damaged routine.')
-  return o as Data
+  return o as Data // version is 2 here
 }

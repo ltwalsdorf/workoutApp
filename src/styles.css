@@ -170,7 +170,12 @@ ol.routine { margin: 0; padding: 0; list-style: none; }
 }
 .routine .next { background: #fff; }
 .routine .next .num { background: var(--primary); border-color: var(--primary); color: #fff; }
-.routine .next small { color: var(--primary); font-weight: 500; }
+.routine .nextlabel { color: var(--primary); font-weight: 600; }
+.routine .cat { color: var(--muted); font-weight: 400; font-size: 13px; }
+.hero small a { color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.chev { color: var(--muted); font-size: 22px; padding: 0 8px; }
+.grow-title { flex: 1; }
+.grow-title input { font-size: 18px; font-weight: 500; }
 
 /* ---------- Workout ---------- */
 .time {

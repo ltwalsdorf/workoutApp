@@ -32,7 +32,7 @@ One person lifting on a repeating program (e.g. Push / Pull / Legs, Upper / Lowe
 | **Exercise** | A named movement (e.g. "Leg Extension"). Remembers its most recent logged values across all workouts. |
 | **Template** | A saved workout plan: an ordered list of exercises with targets, plus notes. Can be favorited and assigned a category. |
 | **Category** | A label for grouping templates (Upper, Lower, Push, Pull, etc.). User-defined. |
-| **Routine** | An ordered cycle of templates (e.g. Push → Pull → Legs → repeat). Drives the "next recommended workout." |
+| **Routine** | A named, ordered cycle of templates (e.g. Gym: Push → Pull → Legs → repeat). Each drives its own "next recommended workout." |
 | **Workout (log)** | One performed session on a given date, created from a template or started empty. Holds actual sets/reps/weight/time, completion state, order, and notes. |
 
 ### Exercise tracking design
@@ -78,9 +78,10 @@ Hints are never saved. Checking off an exercise without typing anything logs it 
 - Mark as favorite; favorites sort to the top
 
 ### Routines
-- Build a routine as an ordered list of templates
-- One active routine at a time
-- The recommendation moves to the next template only when the recommended workout is finished
+- Build a routine as a named, ordered list of templates; a template can appear more than once
+- Any number of routines (e.g. one for the gym, one for home); each recommends its own next workout
+- Each entry shows when that workout was last done
+- A routine's recommendation moves on only when its recommended workout is finished (finishing a template moves on every routine where it's next)
 - Doing any other workout (including another template from the routine) leaves the recommendation where it is
 - **Skip** moves the recommendation to the next template without logging anything
 - The routine loops back to the start after the last template
@@ -109,10 +110,10 @@ Hints are never saved. Checking off an exercise without typing anything logs it 
 From top to bottom:
 
 1. **Resume workout** banner, if one is in progress
-2. **Next up** — the next recommended template from the active routine (hidden if no routine is set), with a one-tap Start
+2. **Next up** — one card per routine with its next template, a one-tap Start, and Skip (hidden if there are no routines)
 3. **Templates** — favorites first, filterable by category, with *Add template* and *Edit* actions
 4. **Past workouts** — the 3 most recent, each with its template's total log count, and a **More** button to the full history page
-5. **Routine** — make or edit the active routine
+5. **Routines** — make or edit routines from the Routine tab
 
 A bottom navigation bar (Home, Templates, Routine, History) jumps to each full page.
 
@@ -135,6 +136,5 @@ On first launch, with no templates yet, Home shows a **Create your first templat
 - Wearable integrations
 - Dark mode
 - kg / lbs switching
-- More than one routine
 - Rest timer
 - Progress charts

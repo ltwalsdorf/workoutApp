@@ -1,25 +1,13 @@
 import { go } from '../App'
-import { inProgress, logCount, recommended, skipRecommended, type Data } from '../logic'
+import { inProgress, lastDone, logCount, recommended, skipRecommended } from '../logic'
 import { update, useData } from '../store'
+import { dayLabel } from './Routine'
 import { byFavoriteThenName, startAndOpen, TemplateRow } from './Templates'
 
 const HOME_TEMPLATES = 4
 
-const lastDone = (d: Data, templateId: string) =>
-  d.workouts
-    .filter(w => w.finishedAt && w.templateId === templateId)
-    .reduce<string | undefined>((latest, w) => (!latest || w.startedAt > latest ? w.startedAt : latest), undefined)
-
-const dayLabel = (iso: string) => {
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86_400_000)
-  if (days === 0) return 'today'
-  if (days === 1) return 'yesterday'
-  return new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
-}
-
 export default function Home() {
   const d = useData()
-  const next = recommended(d)
   const busy = !!inProgress(d)
   const templates = [...d.templates].sort(byFavoriteThenName)
   const recent = d.workouts
@@ -44,29 +32,36 @@ export default function Home() {
     <>
       <div className="appbar"><h1>Lift</h1></div>
 
-      {next && d.routine && (
-        <section className="hero" aria-label="Next up">
-          <small>Next in your routine · {d.routine.next + 1} of {d.routine.templateIds.length}</small>
-          <h2>{next.name}</h2>
-          <span className="meta">
-            {next.exercises.length} exercise{next.exercises.length === 1 ? '' : 's'}
-            {(() => {
-              const at = lastDone(d, next.id)
-              return at ? ` · last done ${dayLabel(at)}` : ' · not done yet'
-            })()}
-          </span>
-          <div className="row">
-            {busy ? (
-              <button className="pill light" onClick={() => go('/workout')}>Resume current workout</button>
-            ) : (
-              <button className="pill light" onClick={() => startAndOpen({ templateId: next.id })}>Start workout</button>
-            )}
-            {d.routine.templateIds.length > 1 && (
-              <button className="pill ghost" onClick={() => update(skipRecommended)}>Skip</button>
-            )}
-          </div>
-        </section>
-      )}
+      {d.routines.map(r => {
+        const next = recommended(d, r)
+        if (!next) return null
+        const at = lastDone(d, next.id)
+        return (
+          <section key={r.id} className="hero" aria-label={`Next up in ${r.name}`}>
+            <small>
+              <a href={`#/routine/${r.id}`}>{r.name}</a> · next up · {r.next + 1} of {r.templateIds.length}
+            </small>
+            <h2>{next.name}</h2>
+            <span className="meta">
+              {next.exercises.length} exercise{next.exercises.length === 1 ? '' : 's'}
+              {at ? ` · last done ${dayLabel(at)}` : ' · not done yet'}
+            </span>
+            <div className="row">
+              {busy ? (
+                <button className="pill light" onClick={() => go('/workout')}>Resume current workout</button>
+              ) : (
+                <button className="pill light" onClick={() => startAndOpen({ templateId: next.id })}>Start workout</button>
+              )}
+              {r.templateIds.length > 1 && (
+                <button className="pill ghost" onClick={() => update(d => {
+                  const x = d.routines.find(x => x.id === r.id)
+                  if (x) skipRecommended(x)
+                })}>Skip</button>
+              )}
+            </div>
+          </section>
+        )
+      })}
 
       <div className="section-h">
         <h2>Templates</h2>

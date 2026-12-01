@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   deleteTemplate, discardWorkout, emptyData, findOrAddExercise, finishWorkout, inProgress, lastValues,
-  logCount, moveExercise, newId, parseBackup, parseRange, parseTime, formatTime, formatSets, recommended, setRoutine,
-  skipRecommended, startWorkout, suggestion, routineAdd, routineMove, routineRemove, routineSetNext, type Data,
+  logCount, moveExercise, newId, parseBackup, parseRange, parseTime, formatTime, formatSets, recommended, addRoutine,
+  skipRecommended, startWorkout, suggestion, routineAdd, routineMove, routineRemove, routineSetNext, lastDone, type Data,
 } from './logic'
 
 function ppl() {
@@ -14,8 +14,8 @@ function ppl() {
     return t
   }
   const [push, pull, legs] = [add('Push A'), add('Pull A'), add('Legs')]
-  setRoutine(d, [push.id, pull.id, legs.id])
-  return { d, row, push, pull, legs }
+  const r = addRoutine(d, 'PPL', [push.id, pull.id, legs.id])
+  return { d, r, row, push, pull, legs }
 }
 
 const doWorkout = (d: Data, templateId: string, at: string) => {
@@ -25,102 +25,116 @@ const doWorkout = (d: Data, templateId: string, at: string) => {
 
 describe('routine', () => {
   it('advances only when the recommended template is finished, and loops', () => {
-    const { d, push, pull, legs } = ppl()
-    expect(recommended(d)?.id).toBe(push.id)
+    const { d, r, push, pull, legs } = ppl()
+    expect(recommended(d, r)?.id).toBe(push.id)
     doWorkout(d, legs.id, '2026-11-01') // a different workout, even one in the routine
-    expect(recommended(d)?.id).toBe(push.id)
+    expect(recommended(d, r)?.id).toBe(push.id)
     doWorkout(d, push.id, '2026-11-02')
-    expect(recommended(d)?.id).toBe(pull.id)
+    expect(recommended(d, r)?.id).toBe(pull.id)
     doWorkout(d, pull.id, '2026-11-03')
     doWorkout(d, legs.id, '2026-11-04')
-    expect(recommended(d)?.id).toBe(push.id)
+    expect(recommended(d, r)?.id).toBe(push.id)
   })
 
   it('does not advance on an empty workout or a discard', () => {
-    const { d, push } = ppl()
+    const { d, r, push } = ppl()
     startWorkout(d, 'empty')
     finishWorkout(d)
     startWorkout(d, { templateId: push.id })
     discardWorkout(d)
-    expect(recommended(d)?.id).toBe(push.id)
+    expect(recommended(d, r)?.id).toBe(push.id)
     expect(inProgress(d)).toBeUndefined()
   })
 
   it('skip moves to the next template without logging', () => {
-    const { d, pull } = ppl()
-    skipRecommended(d)
-    expect(recommended(d)?.id).toBe(pull.id)
+    const { d, r, pull } = ppl()
+    skipRecommended(r)
+    expect(recommended(d, r)?.id).toBe(pull.id)
     expect(d.workouts).toHaveLength(0)
   })
 
-  it('editing the routine keeps the current recommendation', () => {
-    const { d, push, pull, legs } = ppl()
-    skipRecommended(d) // pull
-    setRoutine(d, [legs.id, push.id, pull.id])
-    expect(recommended(d)?.id).toBe(pull.id)
+  it('each routine advances on its own; one finish advances every routine it is next in', () => {
+    const { d, r: gym, push, pull, legs } = ppl()
+    const home = addRoutine(d, 'Home', [legs.id, push.id])
+    doWorkout(d, legs.id, '2026-11-01')
+    expect(recommended(d, home)?.id).toBe(push.id)
+    expect(recommended(d, gym)?.id).toBe(push.id) // gym's next was Push, so it stays
+    doWorkout(d, push.id, '2026-11-02') // next in both
+    expect(recommended(d, gym)?.id).toBe(pull.id)
+    expect(recommended(d, home)?.id).toBe(legs.id)
   })
 
-  it('deleting the recommended template recommends the one after it', () => {
-    const { d, push, pull, legs } = ppl()
-    skipRecommended(d) // pull
+  it('deleting a template removes it from every routine; the next one moves up', () => {
+    const { d, r, push, pull, legs } = ppl()
+    const other = addRoutine(d, 'Other', [pull.id])
+    skipRecommended(r) // pull
     deleteTemplate(d, pull.id)
-    expect(recommended(d)?.id).toBe(legs.id)
+    expect(recommended(d, r)?.id).toBe(legs.id)
+    expect(other.templateIds).toEqual([])
+    expect(recommended(d, other)).toBeUndefined()
     deleteTemplate(d, push.id)
-    expect(recommended(d)?.id).toBe(legs.id)
     deleteTemplate(d, legs.id)
-    expect(d.routine).toBeUndefined()
+    expect(d.routines).toHaveLength(2) // routines stay, empty
+  })
+
+  it('last done is the latest finished workout of that template', () => {
+    const { d, push } = ppl()
+    expect(lastDone(d, push.id)).toBeUndefined()
+    doWorkout(d, push.id, '2026-11-02')
+    doWorkout(d, push.id, '2026-11-05')
+    startWorkout(d, { templateId: push.id }, '2026-11-07') // in progress doesn't count
+    expect(lastDone(d, push.id)).toBe('2026-11-05')
   })
 })
 
 describe('routine editing', () => {
-  const ids = (d: Data) => d.routine?.templateIds.map(id => d.templates.find(t => t.id === id)?.name)
+  const names = (d: Data, ids: string[]) => ids.map(id => d.templates.find(t => t.id === id)?.name)
 
-  it('add creates the routine; the first entry is next', () => {
+  it('add appends; a new routine starts at its first entry', () => {
     const { d, push, pull } = ppl()
-    d.routine = undefined
-    routineAdd(d, pull.id)
-    routineAdd(d, push.id)
-    expect(ids(d)).toEqual(['Pull A', 'Push A'])
-    expect(recommended(d)?.id).toBe(pull.id)
+    const r = addRoutine(d, 'New')
+    routineAdd(r, pull.id)
+    routineAdd(r, push.id)
+    expect(names(d, r.templateIds)).toEqual(['Pull A', 'Push A'])
+    expect(recommended(d, r)?.id).toBe(pull.id)
   })
 
   it('moving keeps next on the same entry', () => {
-    const { d, push, pull } = ppl() // Push, Pull, Legs; next = Push
-    routineMove(d, 0, 1)
-    expect(ids(d)).toEqual(['Pull A', 'Push A', 'Legs'])
-    expect(recommended(d)?.id).toBe(push.id)
-    routineMove(d, 0, 1) // moves Pull down past Push
-    expect(recommended(d)?.id).toBe(push.id)
-    expect(d.routine?.next).toBe(0)
-    routineMove(d, 2, 1) // out of bounds: no change
-    expect(ids(d)).toEqual(['Push A', 'Pull A', 'Legs'])
-    expect(recommended(d)?.id).not.toBe(pull.id)
+    const { d, r, push } = ppl() // Push, Pull, Legs; next = Push
+    routineMove(r, 0, 1)
+    expect(names(d, r.templateIds)).toEqual(['Pull A', 'Push A', 'Legs'])
+    expect(recommended(d, r)?.id).toBe(push.id)
+    routineMove(r, 0, 1) // moves Pull down past Push
+    expect(r.next).toBe(0)
+    routineMove(r, 2, 1) // out of bounds: no change
+    expect(names(d, r.templateIds)).toEqual(['Push A', 'Pull A', 'Legs'])
   })
 
   it('removing: before next shifts it, next itself passes to the following entry, last entry wraps', () => {
-    const { d, pull, legs, push } = ppl()
-    routineSetNext(d, 1) // Pull
-    routineRemove(d, 0) // Push removed before next
-    expect(recommended(d)?.id).toBe(pull.id)
-    routineRemove(d, 0) // removing next (Pull) -> Legs
-    expect(recommended(d)?.id).toBe(legs.id)
-    routineAdd(d, push.id) // Legs, Push; next = Legs
-    routineSetNext(d, 1)
-    routineRemove(d, 1) // removing next at the end wraps to the start
-    expect(recommended(d)?.id).toBe(legs.id)
-    routineRemove(d, 0)
-    expect(d.routine).toBeUndefined()
+    const { d, r, pull, legs, push } = ppl()
+    routineSetNext(r, 1) // Pull
+    routineRemove(r, 0) // Push removed before next
+    expect(recommended(d, r)?.id).toBe(pull.id)
+    routineRemove(r, 0) // removing next (Pull) -> Legs
+    expect(recommended(d, r)?.id).toBe(legs.id)
+    routineAdd(r, push.id) // Legs, Push
+    routineSetNext(r, 1)
+    routineRemove(r, 1) // removing next at the end wraps to the start
+    expect(recommended(d, r)?.id).toBe(legs.id)
+    routineRemove(r, 0)
+    expect(r).toMatchObject({ templateIds: [], next: 0 })
+    expect(recommended(d, r)).toBeUndefined()
   })
 
   it('a template can appear twice and next is tracked by position', () => {
-    const { d, push, pull } = ppl()
-    routineAdd(d, push.id) // Push, Pull, Legs, Push
-    routineSetNext(d, 3)
-    routineRemove(d, 0)
-    expect(d.routine?.next).toBe(2)
-    expect(recommended(d)?.id).toBe(push.id)
-    skipRecommended(d)
-    expect(recommended(d)?.id).toBe(pull.id) // wraps to the start
+    const { d, r, push, pull } = ppl()
+    routineAdd(r, push.id) // Push, Pull, Legs, Push
+    routineSetNext(r, 3)
+    routineRemove(r, 0)
+    expect(r.next).toBe(2)
+    expect(recommended(d, r)?.id).toBe(push.id)
+    skipRecommended(r)
+    expect(recommended(d, r)?.id).toBe(pull.id) // wraps to the start
   })
 })
 
@@ -257,8 +271,20 @@ describe('parsing', () => {
     const { d } = ppl()
     expect(parseBackup(JSON.stringify(d))).toEqual(d)
     expect(() => parseBackup('not json')).toThrow(/not valid JSON/)
-    expect(() => parseBackup('{"version":2}')).toThrow(/isn't a Lift backup/)
+    expect(() => parseBackup('{"version":3}')).toThrow(/isn't a Lift backup/)
     expect(() => parseBackup(JSON.stringify({ ...d, workouts: [{}] }))).toThrow(/damaged entry in workouts/)
-    expect(() => parseBackup(JSON.stringify({ ...d, routine: { next: 0 } }))).toThrow(/damaged routine/)
+    expect(() => parseBackup(JSON.stringify({ ...d, routines: [{ id: 'x', next: 0 }] }))).toThrow(/damaged routine/)
+  })
+
+  it('version 1 backups (one unnamed routine) are upgraded', () => {
+    const { d } = ppl()
+    const { routines, ...rest } = d
+    const v1 = { ...rest, version: 1, routine: { templateIds: routines[0].templateIds, next: 1 } }
+    const up = parseBackup(JSON.stringify(v1))
+    expect(up.version).toBe(2)
+    expect(up).not.toHaveProperty('routine')
+    expect(up.routines).toEqual([{ id: expect.any(String), name: 'My routine', templateIds: routines[0].templateIds, next: 1 }])
+    expect(parseBackup(JSON.stringify({ ...rest, version: 1 })).routines).toEqual([])
+    expect(() => parseBackup(JSON.stringify({ ...rest, version: 1, routine: { next: 0 } }))).toThrow(/damaged routine/)
   })
 })

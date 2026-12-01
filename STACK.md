@@ -55,13 +55,13 @@ Feels like a built-in Pixel app ([mockups](https://claude.ai/artifact/KkwPmi2yRG
 
 ## Data storage
 
-- One JSON document under one localStorage key: `{ version, exercises, templates, categories, routine, workouts }`.
+- One JSON document under one localStorage key: `{ version, exercises, templates, categories, routines, workouts }`.
   - `exercises`: name, enabled metrics (reps / weight / time), last known values
   - `templates`: name, category, favorite flag, notes, ordered exercise targets (ranges)
   - `categories`: user-defined labels (Upper, Lower, Push, Pull, …)
-  - `routine`: ordered template IDs, index of the recommended template (moves only when that template is finished or skipped)
+  - `routines`: each has a name, ordered template IDs, and the index of the recommended template (moves only when that template is finished or skipped)
   - `workouts`: date, source template, status (in progress / finished), ordered exercise entries with per-set actuals, check-off state, notes
-- `version` is stored so a future format change can be migrated; no migration code until one is needed.
+- `version` is stored so format changes can be migrated. Version 2 replaced the single `routine` with `routines`; version 1 data and backups upgrade automatically on load.
 - Size limit: localStorage holds about 5 MB. A logged workout is around 2 KB, so that is years of history. If it ever gets close, move the same document to IndexedDB.
 - `navigator.storage.persist()` is requested on first launch so Chrome is less likely to evict data.
 - **Backup:** export the document to a JSON file and import it back. Import is validated before it replaces anything.
