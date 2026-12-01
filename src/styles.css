@@ -142,6 +142,20 @@ a.pill { text-decoration: none; display: inline-flex; align-items: center; justi
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .actions .grow { flex: 1; }
 
+/* ---------- Home ---------- */
+.hero {
+  background: var(--primary); color: var(--on-primary); border-radius: 28px; padding: 18px;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.hero small { font-size: 13px; color: #e8cdf5; font-weight: 500; }
+.hero h2 { margin: 0; font-size: 30px; font-weight: 500; line-height: 1.1; }
+.hero .meta { font-size: 14px; color: #e8cdf5; }
+.hero .row { margin-top: 4px; align-items: center; flex-wrap: wrap; }
+.pill.light { background: #fff; color: var(--primary); }
+.pill.ghost { background: transparent; color: #fff; border: 1px solid #b98bd0; }
+.section-h .actions { gap: 0; }
+.li > .t { color: inherit; }
+
 /* ---------- Workout ---------- */
 .time {
   font-size: 13px; color: var(--primary); background: var(--primary-c); border-radius: 999px;

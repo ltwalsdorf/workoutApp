@@ -100,13 +100,13 @@ export default function Workout() {
 
   const finish = () => {
     update(d => finishWorkout(d))
-    go('/templates')
+    go('/')
   }
 
   const discard = () => {
     if (!discardArmed) return setDiscardArmed(true)
     update(discardWorkout)
-    go('/templates')
+    go('/')
   }
 
   return (
