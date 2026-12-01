@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   deleteTemplate, discardWorkout, emptyData, findOrAddExercise, finishWorkout, inProgress, lastValues,
   logCount, moveExercise, newId, parseBackup, parseRange, parseTime, formatTime, formatSets, recommended, setRoutine,
-  skipRecommended, startWorkout, suggestion, type Data,
+  skipRecommended, startWorkout, suggestion, routineAdd, routineMove, routineRemove, routineSetNext, type Data,
 } from './logic'
 
 function ppl() {
@@ -69,6 +69,58 @@ describe('routine', () => {
     expect(recommended(d)?.id).toBe(legs.id)
     deleteTemplate(d, legs.id)
     expect(d.routine).toBeUndefined()
+  })
+})
+
+describe('routine editing', () => {
+  const ids = (d: Data) => d.routine?.templateIds.map(id => d.templates.find(t => t.id === id)?.name)
+
+  it('add creates the routine; the first entry is next', () => {
+    const { d, push, pull } = ppl()
+    d.routine = undefined
+    routineAdd(d, pull.id)
+    routineAdd(d, push.id)
+    expect(ids(d)).toEqual(['Pull A', 'Push A'])
+    expect(recommended(d)?.id).toBe(pull.id)
+  })
+
+  it('moving keeps next on the same entry', () => {
+    const { d, push, pull } = ppl() // Push, Pull, Legs; next = Push
+    routineMove(d, 0, 1)
+    expect(ids(d)).toEqual(['Pull A', 'Push A', 'Legs'])
+    expect(recommended(d)?.id).toBe(push.id)
+    routineMove(d, 0, 1) // moves Pull down past Push
+    expect(recommended(d)?.id).toBe(push.id)
+    expect(d.routine?.next).toBe(0)
+    routineMove(d, 2, 1) // out of bounds: no change
+    expect(ids(d)).toEqual(['Push A', 'Pull A', 'Legs'])
+    expect(recommended(d)?.id).not.toBe(pull.id)
+  })
+
+  it('removing: before next shifts it, next itself passes to the following entry, last entry wraps', () => {
+    const { d, pull, legs, push } = ppl()
+    routineSetNext(d, 1) // Pull
+    routineRemove(d, 0) // Push removed before next
+    expect(recommended(d)?.id).toBe(pull.id)
+    routineRemove(d, 0) // removing next (Pull) -> Legs
+    expect(recommended(d)?.id).toBe(legs.id)
+    routineAdd(d, push.id) // Legs, Push; next = Legs
+    routineSetNext(d, 1)
+    routineRemove(d, 1) // removing next at the end wraps to the start
+    expect(recommended(d)?.id).toBe(legs.id)
+    routineRemove(d, 0)
+    expect(d.routine).toBeUndefined()
+  })
+
+  it('a template can appear twice and next is tracked by position', () => {
+    const { d, push, pull } = ppl()
+    routineAdd(d, push.id) // Push, Pull, Legs, Push
+    routineSetNext(d, 3)
+    routineRemove(d, 0)
+    expect(d.routine?.next).toBe(2)
+    expect(recommended(d)?.id).toBe(push.id)
+    skipRecommended(d)
+    expect(recommended(d)?.id).toBe(pull.id) // wraps to the start
   })
 })
 

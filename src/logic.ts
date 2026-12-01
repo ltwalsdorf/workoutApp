@@ -144,6 +144,36 @@ export function setRoutine(d: Data, templateIds: string[]) {
   d.routine = templateIds.length ? { templateIds, next: Math.max(keep, 0) } : undefined
 }
 
+// Routine editing. A template may appear more than once (e.g. A, B, A); `next` stays on the same entry.
+
+export function routineAdd(d: Data, templateId: string) {
+  if (d.routine) d.routine.templateIds.push(templateId)
+  else d.routine = { templateIds: [templateId], next: 0 }
+}
+
+export function routineMove(d: Data, i: number, by: -1 | 1) {
+  const r = d.routine
+  const to = i + by
+  if (!r || to < 0 || to >= r.templateIds.length) return
+  ;[r.templateIds[i], r.templateIds[to]] = [r.templateIds[to], r.templateIds[i]]
+  if (r.next === i) r.next = to
+  else if (r.next === to) r.next = i
+}
+
+/** Removing the next entry makes the one after it next. Removing the last entry clears the routine. */
+export function routineRemove(d: Data, i: number) {
+  const r = d.routine
+  if (!r) return
+  r.templateIds.splice(i, 1)
+  if (!r.templateIds.length) return void (d.routine = undefined)
+  if (i < r.next) r.next--
+  r.next %= r.templateIds.length
+}
+
+export function routineSetNext(d: Data, i: number) {
+  if (d.routine && i >= 0 && i < d.routine.templateIds.length) d.routine.next = i
+}
+
 /** Finished workouts keep their copied name and targets; the template leaves the routine. */
 export function deleteTemplate(d: Data, id: string) {
   d.templates = d.templates.filter(t => t.id !== id)

@@ -4,6 +4,7 @@ import TemplateEdit from './screens/TemplateEdit'
 import Backup from './screens/Backup'
 import Workout from './screens/Workout'
 import Home from './screens/Home'
+import Routine from './screens/Routine'
 import { inProgress } from './logic'
 import { useData } from './store'
 import './styles.css'
@@ -33,6 +34,7 @@ export default function App() {
   else if (section === 'backup') screen = <Backup />
   else if (section === 'workout') screen = <Workout />
   else if (!section) screen = <Home />
+  else if (section === 'routine') screen = <Routine />
   else screen = <Soon title={tabs.find(t => t.path === `/${section ?? ''}`)?.label ?? 'Lift'} />
 
   return (
