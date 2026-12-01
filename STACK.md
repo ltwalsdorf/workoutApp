@@ -71,8 +71,8 @@ Feels like a built-in Pixel app ([mockups](https://claude.ai/artifact/KkwPmi2yRG
 - **Node 20.11** is installed locally. Vite 6 supports it; Vite 7+ would need Node 20.19 or newer.
 - `npm run dev`: dev server with hot reload. Add `--host` to open it on the phone over the same Wi-Fi.
 - `npm test`: Vitest
-- `npm run build`: production build to `dist/`
-- `npm run preview`: serve the production build locally (to test the service worker)
+- `npm run build`: type-check, then build to `dist/` for `/workoutApp/`
+- `npm run preview`: serve that build at `http://localhost:4173/workoutApp/`, exactly as GitHub Pages will (service worker and offline included)
 
 ## Project layout
 
