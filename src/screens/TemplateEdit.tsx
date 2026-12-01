@@ -6,6 +6,7 @@ import {
 } from '../logic'
 import { update, useData } from '../store'
 import ExerciseNameInput from '../ExerciseNameInput'
+import { useFlip } from '../useFlip'
 
 interface Row {
   key: string
@@ -70,6 +71,7 @@ export default function TemplateEdit({ id }: { id: string }) {
   )
   const [showErrors, setShowErrors] = useState(false)
   const [deleteArmed, setDeleteArmed] = useState(false)
+  const flip = useFlip()
 
   if (!existing && !isNew) {
     return (
@@ -92,12 +94,14 @@ export default function TemplateEdit({ id }: { id: string }) {
   const toggleMetric = (r: Row, m: Metric) =>
     editRow(r.key, { metrics: r.metrics.includes(m) ? r.metrics.filter(x => x !== m) : [...r.metrics, m] })
 
-  const move = (i: number, by: -1 | 1) =>
+  const move = (i: number, by: -1 | 1) => {
+    flip.snapshot(rows[i].key)
     setRows(rs => {
       const next = [...rs]
       ;[next[i], next[i + by]] = [next[i + by], next[i]]
       return next
     })
+  }
 
   const kept = rows.filter(r => r.name.trim() || rows.length === 1) // drop untouched blank rows
   const errors = new Map(kept.map(r => [r.key, rowErrors(r)]))
@@ -196,7 +200,7 @@ export default function TemplateEdit({ id }: { id: string }) {
       <div className="section-h"><h2>Exercises</h2></div>
 
       {rows.map((r, i) => (
-        <div key={r.key} className="card">
+        <div key={r.key} ref={flip.ref(r.key)} className="card">
           <div className="head">
             <ExerciseNameInput
               id={`ex-name-${r.key}`}

@@ -128,6 +128,7 @@ a.pill { text-decoration: none; display: inline-flex; align-items: center; justi
 .confirm p { margin: 0; font-size: 14px; }
 
 .card {
+  position: relative; /* lets a card being moved slide over its neighbor */
   background: var(--surface-hi); border: 1px solid #efe3f4; border-radius: 20px; padding: 12px;
   display: flex; flex-direction: column; gap: 10px;
 }

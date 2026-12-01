@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { go } from '../App'
 import {
   discardWorkout, findOrAddExercise, finishWorkout, formatRange, formatSets, formatTime, inProgress,
@@ -7,6 +7,7 @@ import {
 import { update, useData } from '../store'
 import ExerciseNameInput from '../ExerciseNameInput'
 import { startAndOpen } from './Templates'
+import { useFlip } from '../useFlip'
 
 type Edit = (change: (w: W, d: Data) => void) => void
 
@@ -51,26 +52,7 @@ export default function Workout({ id }: { id?: string }) {
   const [open, setOpen] = useState<number | null>(null)
   const [discardArmed, setDiscardArmed] = useState(false)
   const [deleteArmed, setDeleteArmed] = useState(false)
-  const cards = useRef(new Map<string, HTMLElement>())
-  const before = useRef<{ tops: Map<string, number>; moved: string } | null>(null)
-
-  // FLIP: after a move re-renders, slide each card from its old position to its new one.
-  useLayoutEffect(() => {
-    const prev = before.current
-    before.current = null
-    if (!prev || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    cards.current.forEach((el, key) => {
-      const top = prev.tops.get(key)
-      const dy = top == null ? 0 : top - el.getBoundingClientRect().top
-      if (!dy) return
-      if (key === prev.moved) el.style.zIndex = '1' // the tapped card slides over its neighbor
-      const a = el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], {
-        duration: 220,
-        easing: 'cubic-bezier(.2, 0, 0, 1)',
-      })
-      a.onfinish = a.oncancel = () => (el.style.zIndex = '')
-    })
-  })
+  const flip = useFlip()
 
   if (!w && id) {
     return (
@@ -111,8 +93,7 @@ export default function Workout({ id }: { id?: string }) {
   }
 
   const move = (i: number, by: -1 | 1) => {
-    const tops = new Map([...cards.current].map(([k, el]) => [k, el.getBoundingClientRect().top]))
-    before.current = { tops, moved: keys[i] }
+    flip.snapshot(keys[i])
     edit(w => moveExercise(w, i, by))
     if (open === i) setOpen(i + by)
     else if (open === i + by) setOpen(i)
@@ -160,7 +141,7 @@ export default function Workout({ id }: { id?: string }) {
         return (
           <div
             key={keys[i]}
-            ref={el => void (el ? cards.current.set(keys[i], el) : cards.current.delete(keys[i]))}
+            ref={flip.ref(keys[i])}
             className={`card ex ${we.done ? 'done' : ''} ${isOpen ? 'open' : ''}`}
           >
             <div className="top">
