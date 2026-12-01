@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { go } from '../App'
 import {
   discardWorkout, findOrAddExercise, finishWorkout, formatRange, formatSets, formatTime, inProgress,
@@ -41,6 +41,26 @@ export default function Workout() {
   const w = inProgress(d)
   const [open, setOpen] = useState<number | null>(null)
   const [discardArmed, setDiscardArmed] = useState(false)
+  const cards = useRef(new Map<string, HTMLElement>())
+  const before = useRef<{ tops: Map<string, number>; moved: string } | null>(null)
+
+  // FLIP: after a move re-renders, slide each card from its old position to its new one.
+  useLayoutEffect(() => {
+    const prev = before.current
+    before.current = null
+    if (!prev || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    cards.current.forEach((el, key) => {
+      const top = prev.tops.get(key)
+      const dy = top == null ? 0 : top - el.getBoundingClientRect().top
+      if (!dy) return
+      if (key === prev.moved) el.style.zIndex = '1' // the tapped card slides over its neighbor
+      const a = el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], {
+        duration: 220,
+        easing: 'cubic-bezier(.2, 0, 0, 1)',
+      })
+      a.onfinish = a.oncancel = () => (el.style.zIndex = '')
+    })
+  })
 
   if (!w) {
     return (
@@ -56,12 +76,22 @@ export default function Workout() {
 
   const doneCount = w.exercises.filter(e => e.done).length
 
+  // Stable per-card keys so a moved card keeps its DOM node (needed to animate it).
+  const seen = new Map<string, number>()
+  const keys = w.exercises.map(e => {
+    const n = seen.get(e.exerciseId) ?? 0
+    seen.set(e.exerciseId, n + 1)
+    return `${e.exerciseId}#${n}`
+  })
+
   const toggleDone = (i: number) => {
     edit(w => (w.exercises[i].done = !w.exercises[i].done))
     if (!w.exercises[i].done && open === i) setOpen(null) // collapse what was just checked off
   }
 
   const move = (i: number, by: -1 | 1) => {
+    const tops = new Map([...cards.current].map(([k, el]) => [k, el.getBoundingClientRect().top]))
+    before.current = { tops, moved: keys[i] }
     edit(w => moveExercise(w, i, by))
     if (open === i) setOpen(i + by)
     else if (open === i + by) setOpen(i)
@@ -96,7 +126,11 @@ export default function Workout() {
         const logged = we.sets.filter(s => s.reps != null || s.weight != null || s.time != null)
         const isOpen = open === i
         return (
-          <div key={`${we.exerciseId}-${i}`} className={`card ex ${we.done ? 'done' : ''} ${isOpen ? 'open' : ''}`}>
+          <div
+            key={keys[i]}
+            ref={el => void (el ? cards.current.set(keys[i], el) : cards.current.delete(keys[i]))}
+            className={`card ex ${we.done ? 'done' : ''} ${isOpen ? 'open' : ''}`}
+          >
             <div className="top">
               <button
                 className={`cb ${we.done ? 'on' : ''}`}

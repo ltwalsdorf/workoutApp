@@ -142,7 +142,7 @@ a.pill { text-decoration: none; display: inline-flex; align-items: center; justi
 .bar i { display: block; height: 100%; background: var(--primary); border-radius: 999px; transition: width .2s; }
 @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
 
-.card.ex { padding: 8px 8px 8px 12px; gap: 8px; }
+.card.ex { padding: 8px 8px 8px 12px; gap: 8px; position: relative; }
 .card.ex .top { display: flex; align-items: center; gap: 6px; }
 .card.ex .t {
   flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left;
