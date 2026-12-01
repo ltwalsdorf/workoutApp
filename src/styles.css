@@ -107,6 +107,14 @@ main {
 .row { display: flex; gap: 8px; align-items: flex-end; }
 .row > .field { flex: 1; }
 .error { color: var(--danger); font-size: 14px; margin: 0; }
+.ok { color: #1e6b3a; font-size: 14px; margin: 0; text-align: center; }
+.muted { color: var(--muted); font-size: 14px; margin: 0; }
+a.pill { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.filepick { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.filepick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.filepick:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.confirm { background: var(--surface-c); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.confirm p { margin: 0; font-size: 14px; }
 
 .card {
   background: var(--surface-hi); border: 1px solid #efe3f4; border-radius: 20px; padding: 12px;

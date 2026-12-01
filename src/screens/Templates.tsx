@@ -33,6 +33,7 @@ export default function Templates() {
         <div className="empty">
           <p>No templates yet. A template is a saved workout plan you can start any time.</p>
           <button className="pill" onClick={() => go('/templates/new')}>Create your first template</button>
+          <a className="pill text" href="#/backup">Restore from a backup</a>
         </div>
       ) : (
         <>
@@ -75,6 +76,7 @@ export default function Templates() {
               })}
             </div>
           )}
+          <a className="pill text" href="#/backup" style={{ alignSelf: 'center' }}>Backup &amp; restore</a>
         </>
       )}
     </>

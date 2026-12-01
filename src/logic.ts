@@ -257,5 +257,8 @@ export function parseBackup(json: string): Data {
     if (!o[key]!.every((x: { id?: unknown }) => typeof x?.id === 'string'))
       throw new Error(`Backup has a damaged entry in ${key}.`)
   }
+  const r = o.routine
+  if (r != null && !(Array.isArray(r.templateIds) && Number.isInteger(r.next)))
+    throw new Error('Backup has a damaged routine.')
   return o as Data
 }

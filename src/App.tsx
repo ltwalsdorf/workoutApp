@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import Templates from './screens/Templates'
 import TemplateEdit from './screens/TemplateEdit'
+import Backup from './screens/Backup'
 import './styles.css'
 
 const useHashPath = () =>
@@ -25,6 +26,7 @@ export default function App() {
   let screen
   if (section === 'templates' && id) screen = <TemplateEdit key={id} id={id} />
   else if (section === 'templates') screen = <Templates />
+  else if (section === 'backup') screen = <Backup />
   else screen = <Soon title={tabs.find(t => t.path === `/${section ?? ''}`)?.label ?? 'Lift'} />
 
   return (
@@ -48,6 +50,7 @@ function Soon({ title }: { title: string }) {
     <>
       <div className="appbar"><h1>{title}</h1></div>
       <p className="empty">Coming soon.</p>
+      <a className="pill text" href="#/backup" style={{ alignSelf: 'center' }}>Backup &amp; restore</a>
     </>
   )
 }

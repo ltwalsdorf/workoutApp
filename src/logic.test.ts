@@ -171,5 +171,6 @@ describe('parsing', () => {
     expect(() => parseBackup('not json')).toThrow(/not valid JSON/)
     expect(() => parseBackup('{"version":2}')).toThrow(/isn't a Lift backup/)
     expect(() => parseBackup(JSON.stringify({ ...d, workouts: [{}] }))).toThrow(/damaged entry in workouts/)
+    expect(() => parseBackup(JSON.stringify({ ...d, routine: { next: 0 } }))).toThrow(/damaged routine/)
   })
 })
