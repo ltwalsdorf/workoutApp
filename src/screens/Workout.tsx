@@ -228,32 +228,30 @@ export default function Workout({ id }: { id?: string }) {
 
 const hasValue = (s: SetLog) => s.reps != null || s.weight != null || s.time != null
 
-/** Read-only view of a past workout: what was done, set by set, and the notes. */
+/** Read-only view of a past workout: the exercises checked off, set by set, and the notes. */
 function WorkoutSummary({ data, workout }: { data: Data; workout: W }) {
+  const done = workout.exercises.filter(we => we.done)
   return (
     <>
-      {workout.exercises.length === 0 && <p className="empty">No exercises were logged.</p>}
-      {workout.exercises.map((we, i) => {
+      {done.length === 0 && <p className="empty">No exercises were checked off.</p>}
+      {done.map((we, i) => {
         const name = data.exercises.find(e => e.id === we.exerciseId)?.name ?? 'Exercise'
         const logged = we.sets.map((s, n) => ({ s, n })).filter(({ s }) => hasValue(s))
         return (
-          <div key={i} className={`card ex view ${we.done ? '' : 'skipped'}`}>
-            <div className="top">
-              <span className={`mark ${we.done ? 'on' : ''}`} aria-hidden="true">{we.done ? '✓' : '–'}</span>
-              <span className="t">
-                <b>{name}</b>
-                <small>{we.done ? targetSummary(we.target) : 'Not done'}</small>
-              </span>
-            </div>
+          <div key={i} className="card ex view">
+            <span className="t">
+              <b>{name}</b>
+              <small>{targetSummary(we.target)}</small>
+            </span>
             {logged.length > 0 ? (
               <ol className="setlist">
                 {logged.map(({ s, n }) => (
                   <li key={n}><span>Set {n + 1}</span><b>{formatSet(s)}</b></li>
                 ))}
               </ol>
-            ) : we.done ? (
-              <p className="muted">Done, no numbers logged.</p>
-            ) : null}
+            ) : (
+              <p className="muted">No numbers logged.</p>
+            )}
           </div>
         )
       })}
