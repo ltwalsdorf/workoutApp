@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { go } from '../App'
 import {
-  discardWorkout, findOrAddExercise, finishWorkout, formatRange, formatSets, formatTime, inProgress,
+  discardWorkout, findOrAddExercise, finishWorkout, formatRange, formatSet, formatSets, formatTime, inProgress,
   lastValues, moveExercise, parseTime, suggestion, type Data, type Metric, type SetLog, type Target, type Workout as W,
 } from '../logic'
 import { update, useData } from '../store'
@@ -53,6 +53,7 @@ export default function Workout({ id }: { id?: string }) {
   const [discardArmed, setDiscardArmed] = useState(false)
   const [deleteArmed, setDeleteArmed] = useState(false)
   const [finishArmed, setFinishArmed] = useState(false)
+  const [editing, setEditing] = useState(false) // past workouts open read-only
   const flip = useFlip()
 
   // A confirm that waits forever would let a stray tap much later finish the workout.
@@ -85,6 +86,7 @@ export default function Workout({ id }: { id?: string }) {
 
   const doneCount = w.exercises.filter(e => e.done).length
   const past = !!w.finishedAt
+  const readOnly = past && !editing
   const edit = editWorkout(w.id)
 
   // Stable per-card keys so a moved card keeps its DOM node (needed to animate it).
@@ -135,7 +137,12 @@ export default function Workout({ id }: { id?: string }) {
           {past && <button className="iconbtn" aria-label="Back to history" onClick={() => go('/history')}>←</button>}
           <h1 className="small">{w.name}</h1>
           {past ? (
-            <span className="time">{shortDate(w.startedAt)} · {duration(w)}</span>
+            <>
+              <span className="time">{shortDate(w.startedAt)} · {duration(w)}</span>
+              <button className="pill tonal small" onClick={() => { setEditing(!editing); setOpen(null) }}>
+                {editing ? 'Done' : 'Edit'}
+              </button>
+            </>
           ) : (
             <Elapsed since={w.startedAt} />
           )}
@@ -145,6 +152,10 @@ export default function Workout({ id }: { id?: string }) {
         </div>
       </div>
 
+      {readOnly ? (
+        <WorkoutSummary data={d} workout={w} />
+      ) : (
+        <>
       {w.exercises.length === 0 && <p className="empty">No exercises yet. Add one below.</p>}
 
       {w.exercises.map((we, i) => {
@@ -186,6 +197,8 @@ export default function Workout({ id }: { id?: string }) {
         <span>Workout notes</span>
         <textarea id="workout-notes" value={w.notes} onChange={e => edit(w => (w.notes = e.target.value))} placeholder="e.g. Left shoulder tight, went light on rows" />
       </label>
+        </>
+      )}
 
       {past ? (
         <div className="actions">
@@ -208,6 +221,47 @@ export default function Workout({ id }: { id?: string }) {
             {finishArmed && notDone ? `${notDone} not done · Tap again to finish` : 'Finish'}
           </button>
         </>
+      )}
+    </>
+  )
+}
+
+const hasValue = (s: SetLog) => s.reps != null || s.weight != null || s.time != null
+
+/** Read-only view of a past workout: what was done, set by set, and the notes. */
+function WorkoutSummary({ data, workout }: { data: Data; workout: W }) {
+  return (
+    <>
+      {workout.exercises.length === 0 && <p className="empty">No exercises were logged.</p>}
+      {workout.exercises.map((we, i) => {
+        const name = data.exercises.find(e => e.id === we.exerciseId)?.name ?? 'Exercise'
+        const logged = we.sets.map((s, n) => ({ s, n })).filter(({ s }) => hasValue(s))
+        return (
+          <div key={i} className={`card ex view ${we.done ? '' : 'skipped'}`}>
+            <div className="top">
+              <span className={`mark ${we.done ? 'on' : ''}`} aria-hidden="true">{we.done ? '✓' : '–'}</span>
+              <span className="t">
+                <b>{name}</b>
+                <small>{we.done ? targetSummary(we.target) : 'Not done'}</small>
+              </span>
+            </div>
+            {logged.length > 0 ? (
+              <ol className="setlist">
+                {logged.map(({ s, n }) => (
+                  <li key={n}><span>Set {n + 1}</span><b>{formatSet(s)}</b></li>
+                ))}
+              </ol>
+            ) : we.done ? (
+              <p className="muted">Done, no numbers logged.</p>
+            ) : null}
+          </div>
+        )
+      })}
+      {workout.notes.trim() && (
+        <div className="card notes-view">
+          <span className="muted">Workout notes</span>
+          <p>{workout.notes}</p>
+        </div>
       )}
     </>
   )

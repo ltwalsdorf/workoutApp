@@ -186,6 +186,23 @@ ol.routine { margin: 0; padding: 0; list-style: none; }
 .grow-title input { font-size: 18px; font-weight: 500; }
 
 /* ---------- History ---------- */
+.card.ex.view { padding: 10px 14px; }
+.card.ex.view .t { padding: 0; min-height: 0; }
+.card.ex.skipped { background: #f1edf3; border-color: #f1edf3; }
+.card.ex.skipped .t b { color: #9a929f; }
+.mark {
+  width: 26px; height: 26px; border-radius: 8px; flex: none; display: grid; place-items: center;
+  border: 2px solid #b3aab8; color: #9a929f; font-size: 14px; margin-right: 4px;
+}
+.mark.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.setlist { list-style: none; margin: 0; padding: 0 0 0 38px; display: flex; flex-direction: column; gap: 2px; }
+.setlist li { display: flex; gap: 12px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.setlist li span { color: var(--muted); width: 44px; font-size: 13px; padding-top: 1px; }
+.setlist li b { font-weight: 500; }
+.card.ex.view > .muted { padding-left: 38px; }
+.notes-view p { margin: 0; white-space: pre-wrap; }
+.appbar h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .month { display: flex; flex-direction: column; gap: 8px; }
 .day {
   width: 44px; flex: none; display: flex; flex-direction: column; align-items: center; line-height: 1.1;
