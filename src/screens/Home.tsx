@@ -87,13 +87,13 @@ export default function Home() {
           {recent.map(w => {
             const done = w.exercises.filter(e => e.done).length
             return (
-              <div key={w.id} className="li">
+              <a key={w.id} className="li" href={`#/history/${w.id}`} style={{ textDecoration: 'none' }}>
                 <span className="t">
                   <b>{w.name}</b>
                   <small>{dayLabel(w.startedAt)} · {done}/{w.exercises.length} exercises</small>
                 </span>
                 {w.templateId && <span className="count">{logCount(d, w.templateId)} logged</span>}
-              </div>
+              </a>
             )
           })}
         </div>

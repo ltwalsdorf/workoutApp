@@ -5,6 +5,7 @@ import Backup from './screens/Backup'
 import Workout from './screens/Workout'
 import Home from './screens/Home'
 import Routines, { RoutineEdit } from './screens/Routine'
+import History from './screens/History'
 import { inProgress } from './logic'
 import { useData } from './store'
 import './styles.css'
@@ -33,10 +34,11 @@ export default function App() {
   else if (section === 'templates') screen = <Templates />
   else if (section === 'backup') screen = <Backup />
   else if (section === 'workout') screen = <Workout />
-  else if (!section) screen = <Home />
   else if (section === 'routine' && id) screen = <RoutineEdit key={id} id={id} />
   else if (section === 'routine') screen = <Routines />
-  else screen = <Soon title={tabs.find(t => t.path === `/${section ?? ''}`)?.label ?? 'Lift'} />
+  else if (section === 'history' && id) screen = <Workout key={id} id={id} />
+  else if (section === 'history') screen = <History />
+  else screen = <Home /> // also catches unknown links
 
   return (
     <>
@@ -65,16 +67,5 @@ function ResumeBanner() {
       <span><b>{w.name}</b> in progress · {done}/{w.exercises.length} done</span>
       <span className="pill">Resume</span>
     </a>
-  )
-}
-
-// Placeholder until the screen is built.
-function Soon({ title }: { title: string }) {
-  return (
-    <>
-      <div className="appbar"><h1>{title}</h1></div>
-      <p className="empty">Coming soon.</p>
-      <a className="pill text" href="#/backup" style={{ alignSelf: 'center' }}>Backup &amp; restore</a>
-    </>
   )
 }

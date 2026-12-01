@@ -155,6 +155,7 @@ a.pill { text-decoration: none; display: inline-flex; align-items: center; justi
 .pill.ghost { background: transparent; color: #fff; border: 1px solid #b98bd0; }
 .section-h .actions { gap: 0; }
 .li > .t { color: inherit; }
+a.li { color: inherit; }
 
 /* ---------- Routine ---------- */
 .chips.wrap { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding-inline: 0; }
@@ -176,6 +177,16 @@ ol.routine { margin: 0; padding: 0; list-style: none; }
 .chev { color: var(--muted); font-size: 22px; padding: 0 8px; }
 .grow-title { flex: 1; }
 .grow-title input { font-size: 18px; font-weight: 500; }
+
+/* ---------- History ---------- */
+.month { display: flex; flex-direction: column; gap: 8px; }
+.day {
+  width: 44px; flex: none; display: flex; flex-direction: column; align-items: center; line-height: 1.1;
+  background: var(--primary-c); color: var(--on-primary-c); border-radius: 12px; padding: 6px 0;
+}
+.day b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.day small { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+.li .t small.note { font-style: italic; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Workout ---------- */
 .time {

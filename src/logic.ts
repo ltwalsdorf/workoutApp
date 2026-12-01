@@ -243,7 +243,7 @@ export function startWorkout(d: Data, from: StartFrom, now = new Date().toISOStr
       exercises: past.exercises.map(e => ({
         exerciseId: e.exerciseId,
         target: structuredClone(e.target),
-        sets: emptySets(e.target),
+        sets: e.sets.length ? e.sets.map(() => ({})) : emptySets(e.target), // as many sets as last time
         done: false,
       })),
     }

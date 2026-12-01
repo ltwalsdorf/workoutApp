@@ -162,6 +162,9 @@ describe('workouts', () => {
     const again = startWorkout(d, { workoutId: past.id })
     expect(again.name).toBe('Push A')
     expect(again.exercises[0]).toMatchObject({ done: false, sets: [{}, {}, {}] })
+    discardWorkout(d)
+    past.exercises[0].sets.push({ reps: 8, weight: 120 }) // did a 4th set that time
+    expect(startWorkout(d, { workoutId: past.id }).exercises[0].sets).toHaveLength(4)
   })
 
   it('moves exercises up and down within bounds', () => {

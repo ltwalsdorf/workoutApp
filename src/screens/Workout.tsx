@@ -6,13 +6,20 @@ import {
 } from '../logic'
 import { update, useData } from '../store'
 import ExerciseNameInput from '../ExerciseNameInput'
+import { startAndOpen } from './Templates'
 
-/** Edits the in-progress workout; saved immediately. */
-const edit = (change: (w: W, d: Data) => void) =>
+type Edit = (change: (w: W, d: Data) => void) => void
+
+/** Edits one workout (live or past); saved immediately. */
+const editWorkout = (id: string): Edit => change =>
   update(d => {
-    const w = inProgress(d)
+    const w = d.workouts.find(w => w.id === id)
     if (w) change(w, d)
   })
+
+export const formatMinutes = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`)
+const minutesBetween = (a: string, b: string) => Math.max(0, Math.floor((Date.parse(b) - Date.parse(a)) / 60_000))
+export const duration = (w: W) => (w.finishedAt ? formatMinutes(minutesBetween(w.startedAt, w.finishedAt)) : '')
 
 const targetSummary = (t: Target | undefined) => {
   if (!t) return 'Added this session'
@@ -37,11 +44,13 @@ function useMinutesSince(iso: string) {
   return Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000))
 }
 
-export default function Workout() {
+/** The live workout, or a past one (by id) opened from History for viewing and editing. */
+export default function Workout({ id }: { id?: string }) {
   const d = useData()
-  const w = inProgress(d)
+  const w = id ? d.workouts.find(w => w.id === id) : inProgress(d)
   const [open, setOpen] = useState<number | null>(null)
   const [discardArmed, setDiscardArmed] = useState(false)
+  const [deleteArmed, setDeleteArmed] = useState(false)
   const cards = useRef(new Map<string, HTMLElement>())
   const before = useRef<{ tops: Map<string, number>; moved: string } | null>(null)
 
@@ -63,6 +72,15 @@ export default function Workout() {
     })
   })
 
+  if (!w && id) {
+    return (
+      <div className="empty">
+        <p>This workout no longer exists.</p>
+        <button className="pill" onClick={() => go('/history')}>Back to history</button>
+      </div>
+    )
+  }
+
   if (!w) {
     return (
       <>
@@ -76,6 +94,8 @@ export default function Workout() {
   }
 
   const doneCount = w.exercises.filter(e => e.done).length
+  const past = !!w.finishedAt
+  const edit = editWorkout(w.id)
 
   // Stable per-card keys so a moved card keeps its DOM node (needed to animate it).
   const seen = new Map<string, number>()
@@ -109,11 +129,22 @@ export default function Workout() {
     go('/')
   }
 
+  const remove = () => {
+    if (!deleteArmed) return setDeleteArmed(true)
+    update(d => void (d.workouts = d.workouts.filter(x => x.id !== w.id)))
+    go('/history')
+  }
+
   return (
     <>
       <div className="appbar sticky">
+        {past && <button className="iconbtn" aria-label="Back to history" onClick={() => go('/history')}>←</button>}
         <h1 className="small">{w.name}</h1>
-        <Elapsed since={w.startedAt} />
+        {past ? (
+          <span className="time">{shortDate(w.startedAt)} · {duration(w)}</span>
+        ) : (
+          <Elapsed since={w.startedAt} />
+        )}
       </div>
       <div className="bar" role="progressbar" aria-label="Exercises done" aria-valuemin={0} aria-valuemax={w.exercises.length} aria-valuenow={doneCount}>
         <i style={{ width: `${w.exercises.length ? (doneCount / w.exercises.length) * 100 : 0}%` }} />
@@ -149,37 +180,49 @@ export default function Workout() {
               <button className="iconbtn small" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => move(i, -1)}>▲</button>
               <button className="iconbtn small" aria-label={`Move ${name} down`} disabled={i === w.exercises.length - 1} onClick={() => move(i, 1)}>▼</button>
             </div>
-            {isOpen && ex && <ExerciseDetail index={i} data={d} workout={w} metrics={ex.metrics} onRemoved={() => setOpen(null)} />}
+            {isOpen && ex && <ExerciseDetail index={i} data={d} workout={w} edit={edit} metrics={ex.metrics} onRemoved={() => setOpen(null)} />}
           </div>
         )
       })}
 
-      <AddExercise data={d} />
+      <AddExercise data={d} edit={edit} />
 
       <label className="field">
         <span>Workout notes</span>
         <textarea id="workout-notes" value={w.notes} onChange={e => edit(w => (w.notes = e.target.value))} placeholder="e.g. Left shoulder tight, went light on rows" />
       </label>
 
-      <div className="actions">
-        <button className={`pill danger grow ${discardArmed ? 'armed' : ''}`} onClick={discard}>
-          {discardArmed ? 'Tap again to discard' : 'Discard workout'}
-        </button>
-      </div>
-
-      <div style={{ height: 64 }} aria-hidden="true" />{/* room above the floating Finish button */}
-      <button className="fab" onClick={finish}>Finish</button>
+      {past ? (
+        <div className="actions">
+          {!inProgress(d) && (
+            <button className="pill tonal grow" onClick={() => startAndOpen({ workoutId: w.id })}>Do this again</button>
+          )}
+          <button className={`pill danger grow ${deleteArmed ? 'armed' : ''}`} onClick={remove}>
+            {deleteArmed ? 'Tap again to delete' : 'Delete workout'}
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="actions">
+            <button className={`pill danger grow ${discardArmed ? 'armed' : ''}`} onClick={discard}>
+              {discardArmed ? 'Tap again to discard' : 'Discard workout'}
+            </button>
+          </div>
+          <div style={{ height: 64 }} aria-hidden="true" />{/* room above the floating Finish button */}
+          <button className="fab" onClick={finish}>Finish</button>
+        </>
+      )}
     </>
   )
 }
 
 function Elapsed({ since }: { since: string }) {
   const m = useMinutesSince(since)
-  return <span className="time" aria-label={`${m} minutes elapsed`}>{m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`}</span>
+  return <span className="time" aria-label={`${m} minutes elapsed`}>{formatMinutes(m)}</span>
 }
 
-function ExerciseDetail({ index, data, workout, metrics, onRemoved }: {
-  index: number; data: Data; workout: W; metrics: Metric[]; onRemoved: () => void
+function ExerciseDetail({ index, data, workout, edit, metrics, onRemoved }: {
+  index: number; data: Data; workout: W; edit: Edit; metrics: Metric[]; onRemoved: () => void
 }) {
   const we = workout.exercises[index]
   const last = lastValues(data, we.exerciseId, workout.startedAt)
@@ -310,7 +353,7 @@ function NumberField({ id, metric, value, hint, onChange }: {
 
 const DEFAULT_METRICS: Metric[] = ['reps', 'weight']
 
-function AddExercise({ data }: { data: Data }) {
+function AddExercise({ data, edit }: { data: Data; edit: Edit }) {
   const [name, setName] = useState('')
   const [metrics, setMetrics] = useState<Metric[]>(DEFAULT_METRICS)
   const existing = data.exercises.find(e => e.name.toLowerCase() === name.trim().toLowerCase())
