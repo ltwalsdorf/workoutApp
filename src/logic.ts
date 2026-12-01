@@ -155,6 +155,28 @@ export function deleteTemplate(d: Data, id: string) {
   d.routine = kept.length ? { templateIds: kept, next: next % kept.length } : undefined
 }
 
+/**
+ * The value to suggest for one field of set i, in order: the latest set logged above it today,
+ * the same set last session (or its last set), then the template target. A rep range target
+ * (e.g. 8–12) isn't a single number, so it's not suggested.
+ */
+export function suggestion(
+  today: SetLog[],
+  i: number,
+  m: Metric,
+  last: SetLog[] | undefined,
+  target: Target | undefined,
+): number | undefined {
+  for (let j = i - 1; j >= 0; j--) if (hasValue(today[j])) {
+    if (today[j][m] != null) return today[j][m]
+    break // the set above has other fields logged but not this one: fall back
+  }
+  const prev = last?.[i] ?? last?.[last.length - 1]
+  if (prev?.[m] != null) return prev[m]
+  if (m === 'reps') return target?.reps && target.reps.min === target.reps.max ? target.reps.min : undefined
+  return m === 'weight' ? target?.weight : target?.time
+}
+
 // ---------- Workouts ----------
 
 export const inProgress = (d: Data) => d.workouts.find(w => !w.finishedAt)

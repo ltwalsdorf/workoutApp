@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { go } from '../App'
 import {
   discardWorkout, findOrAddExercise, finishWorkout, formatRange, formatSets, formatTime, inProgress,
-  lastValues, moveExercise, parseTime, type Data, type Metric, type SetLog, type Target, type Workout as W,
+  lastValues, moveExercise, parseTime, suggestion, type Data, type Metric, type SetLog, type Target, type Workout as W,
 } from '../logic'
 import { update, useData } from '../store'
 import ExerciseNameInput from '../ExerciseNameInput'
@@ -185,13 +185,24 @@ function ExerciseDetail({ index, data, workout, metrics, onRemoved }: {
   const last = lastValues(data, we.exerciseId, workout.startedAt)
   const [removeArmed, setRemoveArmed] = useState(false)
 
-  // Grey hint for each input: same set from last time, else its last set, else the template target.
+  const suggest = (i: number, m: Metric) => suggestion(we.sets, i, m, last?.sets, we.target)
+
+  // Grey hint: the suggested number, or the template's rep range when there's nothing to copy.
   const hint = (i: number, m: Metric): string => {
-    const s = last?.sets[i] ?? last?.sets[last.sets.length - 1]
-    if (m === 'reps') return s?.reps != null ? `${s.reps}` : we.target?.reps ? formatRange(we.target.reps) : ''
-    if (m === 'weight') return s?.weight != null ? `${s.weight}` : we.target?.weight != null ? `${we.target.weight}` : ''
-    return s?.time != null ? formatTime(s.time) : we.target?.time != null ? formatTime(we.target.time) : ''
+    const v = suggest(i, m)
+    if (v != null) return show(m, v)
+    return m === 'reps' && we.target?.reps ? formatRange(we.target.reps) : ''
   }
+
+  // ✓ copies the row's hints in (only fields with a single suggested number).
+  const accept = (i: number) =>
+    edit(w => {
+      const s = w.exercises[index].sets[i]
+      for (const m of metrics) {
+        const v = suggest(i, m)
+        if (v != null) s[m] = v
+      }
+    })
 
   const setValue = (i: number, m: Metric, v: number | undefined) =>
     edit(w => {
@@ -221,6 +232,23 @@ function ExerciseDetail({ index, data, workout, metrics, onRemoved }: {
             {metrics.map(m => (
               <NumberField key={m} id={`set-${index}-${i}-${m}`} metric={m} value={s[m]} hint={hint(i, m)} onChange={v => setValue(i, m, v)} />
             ))}
+            {(() => {
+              const fill = metrics.flatMap(m => {
+                const v = suggest(i, m)
+                return v == null ? [] : [`${show(m, v)} ${UNIT[m] === 'time' ? '' : UNIT[m]}`.trim()]
+              })
+              const logged = metrics.some(m => s[m] != null)
+              return (
+                <button
+                  className="accept"
+                  aria-label={fill.length ? `Use ${fill.join(' × ')} for set ${i + 1}` : `Nothing to copy into set ${i + 1}`}
+                  disabled={logged || !fill.length}
+                  onClick={() => accept(i)}
+                >
+                  ✓
+                </button>
+              )
+            })()}
           </div>
         ))
       ) : (

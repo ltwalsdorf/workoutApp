@@ -186,6 +186,11 @@ a.pill { text-decoration: none; display: inline-flex; align-items: center; justi
 }
 .fld:focus-within { outline: 2px solid var(--primary); border-color: transparent; }
 .fld.bad { border-color: var(--danger); }
+.accept {
+  width: 44px; height: 44px; flex: none; border-radius: 50%; border: 0; background: var(--primary-c);
+  color: var(--on-primary-c); font-size: 18px; display: grid; place-items: center;
+}
+.accept:disabled { background: transparent; color: #cfc2d6; }
 .fld.bad:focus-within { outline-color: var(--danger); }
 .fld input {
   border: 0; background: none; min-width: 0; width: 100%; padding: 10px; font-size: 17px;

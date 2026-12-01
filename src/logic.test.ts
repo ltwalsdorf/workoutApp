@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   deleteTemplate, discardWorkout, emptyData, findOrAddExercise, finishWorkout, inProgress, lastValues,
   logCount, moveExercise, newId, parseBackup, parseRange, parseTime, formatTime, formatSets, recommended, setRoutine,
-  skipRecommended, startWorkout, type Data,
+  skipRecommended, startWorkout, suggestion, type Data,
 } from './logic'
 
 function ppl() {
@@ -144,6 +144,35 @@ describe('last values', () => {
     const a = findOrAddExercise(d, 'Leg Extension', ['reps', 'weight'])
     expect(findOrAddExercise(d, '  leg extension ', ['reps']).id).toBe(a.id)
     expect(d.exercises).toHaveLength(1)
+  })
+})
+
+describe('set suggestions', () => {
+  const last = [{ reps: 8, weight: 135 }, { reps: 7, weight: 145 }, { reps: 7, weight: 145 }]
+  const target = { exerciseId: 'x', sets: { min: 3, max: 3 }, reps: { min: 5, max: 8 }, weight: 135 }
+
+  it('nothing logged today: same set from last session, then its last set', () => {
+    expect(suggestion([{}, {}, {}], 1, 'weight', last, target)).toBe(145)
+    expect(suggestion([{}, {}, {}, {}], 3, 'reps', last, target)).toBe(7)
+  })
+
+  it('once a set is logged today, later sets follow it', () => {
+    const today = [{ reps: 8, weight: 135 }, {}, {}]
+    expect(suggestion(today, 1, 'weight', last, target)).toBe(135)
+    expect(suggestion(today, 2, 'reps', last, target)).toBe(8) // skips the empty set 2
+  })
+
+  it('a logged set missing this field falls back instead of skipping further up', () => {
+    const today = [{ reps: 8, weight: 135 }, { reps: 6 }, {}]
+    expect(suggestion(today, 2, 'reps', last, target)).toBe(6)
+    expect(suggestion(today, 2, 'weight', last, target)).toBe(145) // last session's set 3
+  })
+
+  it('no history: template weight; a rep range is not a single number', () => {
+    expect(suggestion([{}], 0, 'weight', undefined, target)).toBe(135)
+    expect(suggestion([{}], 0, 'reps', undefined, target)).toBeUndefined()
+    expect(suggestion([{}], 0, 'reps', undefined, { ...target, reps: { min: 10, max: 10 } })).toBe(10)
+    expect(suggestion([{}], 0, 'time', undefined, undefined)).toBeUndefined()
   })
 })
 
