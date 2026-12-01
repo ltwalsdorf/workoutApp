@@ -52,7 +52,15 @@ export default function Workout({ id }: { id?: string }) {
   const [open, setOpen] = useState<number | null>(null)
   const [discardArmed, setDiscardArmed] = useState(false)
   const [deleteArmed, setDeleteArmed] = useState(false)
+  const [finishArmed, setFinishArmed] = useState(false)
   const flip = useFlip()
+
+  // A confirm that waits forever would let a stray tap much later finish the workout.
+  useEffect(() => {
+    if (!finishArmed) return
+    const t = setTimeout(() => setFinishArmed(false), 4000)
+    return () => clearTimeout(t)
+  }, [finishArmed])
 
   if (!w && id) {
     return (
@@ -99,7 +107,11 @@ export default function Workout({ id }: { id?: string }) {
     else if (open === i + by) setOpen(i)
   }
 
+  const notDone = w.exercises.length - doneCount
+
+  // Unchecked exercises need a second tap, so a half-done workout isn't finished by accident.
   const finish = () => {
+    if (notDone && !finishArmed) return setFinishArmed(true)
     update(d => finishWorkout(d))
     go('/')
   }
@@ -192,7 +204,9 @@ export default function Workout({ id }: { id?: string }) {
             </button>
           </div>
           <div style={{ height: 64 }} aria-hidden="true" />{/* room above the floating Finish button */}
-          <button className="fab" onClick={finish}>Finish</button>
+          <button className={`fab ${finishArmed && notDone ? 'armed' : ''}`} onClick={finish} aria-live="polite">
+            {finishArmed && notDone ? `${notDone} not done · Tap again to finish` : 'Finish'}
+          </button>
         </>
       )}
     </>
