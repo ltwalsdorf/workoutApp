@@ -1,0 +1,175 @@
+import { describe, expect, it } from 'vitest'
+import {
+  deleteTemplate, discardWorkout, emptyData, findOrAddExercise, finishWorkout, inProgress, lastValues,
+  logCount, moveExercise, newId, parseBackup, parseRange, parseTime, formatTime, recommended, setRoutine,
+  skipRecommended, startWorkout, type Data,
+} from './logic'
+
+function ppl() {
+  const d = emptyData()
+  const row = findOrAddExercise(d, 'Seated Cable Row', ['reps', 'weight'])
+  const add = (name: string) => {
+    const t = { id: newId(), name, favorite: false, notes: '', exercises: [{ exerciseId: row.id, sets: { min: 3, max: 4 } }] }
+    d.templates.push(t)
+    return t
+  }
+  const [push, pull, legs] = [add('Push A'), add('Pull A'), add('Legs')]
+  setRoutine(d, [push.id, pull.id, legs.id])
+  return { d, row, push, pull, legs }
+}
+
+const doWorkout = (d: Data, templateId: string, at: string) => {
+  startWorkout(d, { templateId }, at)
+  finishWorkout(d, at)
+}
+
+describe('routine', () => {
+  it('advances only when the recommended template is finished, and loops', () => {
+    const { d, push, pull, legs } = ppl()
+    expect(recommended(d)?.id).toBe(push.id)
+    doWorkout(d, legs.id, '2026-11-01') // a different workout, even one in the routine
+    expect(recommended(d)?.id).toBe(push.id)
+    doWorkout(d, push.id, '2026-11-02')
+    expect(recommended(d)?.id).toBe(pull.id)
+    doWorkout(d, pull.id, '2026-11-03')
+    doWorkout(d, legs.id, '2026-11-04')
+    expect(recommended(d)?.id).toBe(push.id)
+  })
+
+  it('does not advance on an empty workout or a discard', () => {
+    const { d, push } = ppl()
+    startWorkout(d, 'empty')
+    finishWorkout(d)
+    startWorkout(d, { templateId: push.id })
+    discardWorkout(d)
+    expect(recommended(d)?.id).toBe(push.id)
+    expect(inProgress(d)).toBeUndefined()
+  })
+
+  it('skip moves to the next template without logging', () => {
+    const { d, pull } = ppl()
+    skipRecommended(d)
+    expect(recommended(d)?.id).toBe(pull.id)
+    expect(d.workouts).toHaveLength(0)
+  })
+
+  it('editing the routine keeps the current recommendation', () => {
+    const { d, push, pull, legs } = ppl()
+    skipRecommended(d) // pull
+    setRoutine(d, [legs.id, push.id, pull.id])
+    expect(recommended(d)?.id).toBe(pull.id)
+  })
+
+  it('deleting the recommended template recommends the one after it', () => {
+    const { d, push, pull, legs } = ppl()
+    skipRecommended(d) // pull
+    deleteTemplate(d, pull.id)
+    expect(recommended(d)?.id).toBe(legs.id)
+    deleteTemplate(d, push.id)
+    expect(recommended(d)?.id).toBe(legs.id)
+    deleteTemplate(d, legs.id)
+    expect(d.routine).toBeUndefined()
+  })
+})
+
+describe('workouts', () => {
+  it('only one workout can be in progress', () => {
+    const { d, push } = ppl()
+    startWorkout(d, { templateId: push.id })
+    expect(() => startWorkout(d, 'empty')).toThrow()
+  })
+
+  it('starts with the template minimum number of empty sets and a copied target', () => {
+    const { d, push } = ppl()
+    const w = startWorkout(d, { templateId: push.id })
+    expect(w.exercises[0].sets).toEqual([{}, {}, {}])
+    push.exercises[0].sets = { min: 5, max: 5 } // editing the template later...
+    expect(w.exercises[0].target?.sets.min).toBe(3) // ...doesn't change the workout
+  })
+
+  it('repeating a past workout copies its exercises but not its values', () => {
+    const { d, push } = ppl()
+    const past = startWorkout(d, { templateId: push.id }, '2026-11-01')
+    past.exercises[0].sets[0] = { reps: 10, weight: 120 }
+    past.exercises[0].done = true
+    finishWorkout(d)
+    const again = startWorkout(d, { workoutId: past.id })
+    expect(again.name).toBe('Push A')
+    expect(again.exercises[0]).toMatchObject({ done: false, sets: [{}, {}, {}] })
+  })
+
+  it('moves exercises up and down within bounds', () => {
+    const { d, row } = ppl()
+    const w = startWorkout(d, 'empty')
+    const other = findOrAddExercise(d, 'Face Pull', ['reps'])
+    w.exercises = [row.id, other.id].map(exerciseId => ({ exerciseId, sets: [], done: false }))
+    moveExercise(w, 0, -1)
+    expect(w.exercises[0].exerciseId).toBe(row.id)
+    moveExercise(w, 0, 1)
+    expect(w.exercises.map(e => e.exerciseId)).toEqual([other.id, row.id])
+  })
+
+  it('counts finished workouts per template; history keeps the name after delete', () => {
+    const { d, push } = ppl()
+    doWorkout(d, push.id, '2026-11-01')
+    doWorkout(d, push.id, '2026-11-02')
+    startWorkout(d, { templateId: push.id }) // in progress doesn't count
+    expect(logCount(d, push.id)).toBe(2)
+    deleteTemplate(d, push.id)
+    expect(d.workouts[0].name).toBe('Push A')
+  })
+})
+
+describe('last values', () => {
+  it('uses the latest finished workout with values; empty check-offs keep the old numbers', () => {
+    const { d, push, pull, row } = ppl()
+    const w1 = startWorkout(d, { templateId: push.id }, '2026-11-01')
+    w1.exercises[0].sets = [{ reps: 10, weight: 120 }, { reps: 10, weight: 120 }, {}]
+    finishWorkout(d)
+    const w2 = startWorkout(d, { templateId: pull.id }, '2026-11-03') // same exercise, other template
+    w2.exercises[0].done = true // checked off with nothing typed
+    finishWorkout(d)
+    expect(lastValues(d, row.id)).toEqual({ date: '2026-11-01', sets: [{ reps: 10, weight: 120 }, { reps: 10, weight: 120 }] })
+
+    const w3 = startWorkout(d, { templateId: push.id }, '2026-11-05')
+    w3.exercises[0].sets = [{ reps: 12, weight: 125 }]
+    expect(lastValues(d, row.id)?.date).toBe('2026-11-01') // in progress isn't "last"
+    finishWorkout(d)
+    expect(lastValues(d, row.id)?.date).toBe('2026-11-05')
+    expect(lastValues(d, row.id, '2026-11-05')?.date).toBe('2026-11-01') // viewing an old workout
+  })
+
+  it('exercise names match regardless of case and spacing', () => {
+    const d = emptyData()
+    const a = findOrAddExercise(d, 'Leg Extension', ['reps', 'weight'])
+    expect(findOrAddExercise(d, '  leg extension ', ['reps']).id).toBe(a.id)
+    expect(d.exercises).toHaveLength(1)
+  })
+})
+
+describe('parsing', () => {
+  it('ranges', () => {
+    expect(parseRange('8-12')).toEqual({ min: 8, max: 12 })
+    expect(parseRange(' 3 ')).toEqual({ min: 3, max: 3 })
+    expect(parseRange('12–8')).toEqual({ min: 8, max: 12 })
+    expect(parseRange('abc')).toBeUndefined()
+    expect(parseRange('')).toBeUndefined()
+  })
+
+  it('times', () => {
+    expect(parseTime('0:45')).toBe(45)
+    expect(parseTime('1:30')).toBe(90)
+    expect(parseTime('45')).toBe(45)
+    expect(parseTime('1:x')).toBeUndefined()
+    expect(formatTime(90)).toBe('1:30')
+    expect(formatTime(45)).toBe('0:45')
+  })
+
+  it('backups round-trip and bad files are rejected', () => {
+    const { d } = ppl()
+    expect(parseBackup(JSON.stringify(d))).toEqual(d)
+    expect(() => parseBackup('not json')).toThrow(/not valid JSON/)
+    expect(() => parseBackup('{"version":2}')).toThrow(/isn't a Lift backup/)
+    expect(() => parseBackup(JSON.stringify({ ...d, workouts: [{}] }))).toThrow(/damaged entry in workouts/)
+  })
+})
