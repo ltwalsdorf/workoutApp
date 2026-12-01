@@ -2,14 +2,16 @@ import { go } from '../App'
 import { inProgress, lastDone, logCount, recommended, skipRecommended } from '../logic'
 import { update, useData } from '../store'
 import { dayLabel } from './Routine'
-import { byFavoriteThenName, startAndOpen, TemplateRow } from './Templates'
+import { filterTemplates, startAndOpen, TemplateFilterChips, TemplateRow, type TemplateFilter } from './Templates'
+import { useState } from 'react'
 
 const HOME_TEMPLATES = 4
 
 export default function Home() {
   const d = useData()
   const busy = !!inProgress(d)
-  const templates = [...d.templates].sort(byFavoriteThenName)
+  const [filter, setFilter] = useState<TemplateFilter>('all')
+  const templates = filterTemplates(d, filter)
   const recent = d.workouts
     .filter(w => w.finishedAt)
     .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
@@ -70,12 +72,13 @@ export default function Home() {
           {templates.length > HOME_TEMPLATES && <a className="pill text" href="#/templates">See all</a>}
         </span>
       </div>
+      {d.templates.length > 0 && <TemplateFilterChips d={d} value={filter} onChange={setFilter} />}
       {templates.length > 0 ? (
         <div className="list">
           {templates.slice(0, HOME_TEMPLATES).map(t => <TemplateRow key={t.id} d={d} t={t} />)}
         </div>
       ) : (
-        <p className="muted">No templates yet.</p>
+        <p className="muted">{d.templates.length ? 'No templates here yet.' : 'No templates yet.'}</p>
       )}
 
       <div className="section-h">

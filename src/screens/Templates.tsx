@@ -52,13 +52,34 @@ export function TemplateRow({ d, t }: { d: Data; t: Template }) {
   )
 }
 
-export default function Templates() {
-  const d = useData()
-  const [filter, setFilter] = useState<'all' | 'fav' | string>('all')
+/** 'all', 'fav', or a category id. */
+export type TemplateFilter = string
 
-  const shown = d.templates
+/** Templates matching the filter, favorites first. */
+export const filterTemplates = (d: Data, filter: TemplateFilter) =>
+  d.templates
     .filter(t => filter === 'all' || (filter === 'fav' ? t.favorite : t.categoryId === filter))
     .sort(byFavoriteThenName)
+
+export function TemplateFilterChips({ d, value, onChange }: { d: Data; value: TemplateFilter; onChange: (f: TemplateFilter) => void }) {
+  const chip = (id: TemplateFilter, label: string) => (
+    <button key={id} className={`chip ${value === id ? 'on' : ''}`} aria-pressed={value === id} onClick={() => onChange(id)}>
+      {label}
+    </button>
+  )
+  return (
+    <div className="chips" role="group" aria-label="Filter templates">
+      {chip('all', 'All')}
+      {chip('fav', '★ Favorites')}
+      {d.categories.map(c => chip(c.id, c.name))}
+    </div>
+  )
+}
+
+export default function Templates() {
+  const d = useData()
+  const [filter, setFilter] = useState<TemplateFilter>('all')
+  const shown = filterTemplates(d, filter)
 
   const busy = !!inProgress(d)
 
@@ -77,15 +98,7 @@ export default function Templates() {
         </div>
       ) : (
         <>
-          <div className="chips" role="group" aria-label="Filter templates">
-            <button className={`chip ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>All</button>
-            <button className={`chip ${filter === 'fav' ? 'on' : ''}`} onClick={() => setFilter('fav')}>★ Favorites</button>
-            {d.categories.map(c => (
-              <button key={c.id} className={`chip ${filter === c.id ? 'on' : ''}`} onClick={() => setFilter(c.id)}>
-                {c.name}
-              </button>
-            ))}
-          </div>
+          <TemplateFilterChips d={d} value={filter} onChange={setFilter} />
 
           {shown.length === 0 ? (
             <p className="empty">No templates here yet.</p>
