@@ -5,6 +5,7 @@ import {
 } from '../logic'
 import { update, useData } from '../store'
 import { byFavoriteThenName, categoryName } from './Templates'
+import { useFlip } from '../useFlip'
 
 export const dayLabel = (iso: string) => {
   const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(iso).setHours(0, 0, 0, 0)) / 86_400_000)
@@ -77,6 +78,7 @@ export function RoutineEdit({ id }: { id: string }) {
   const d = useData()
   const r = d.routines.find(r => r.id === id)
   const [deleteArmed, setDeleteArmed] = useState(false)
+  const flip = useFlip()
   const templates = [...d.templates].sort(byFavoriteThenName)
 
   if (!r) {
@@ -109,14 +111,20 @@ export function RoutineEdit({ id }: { id: string }) {
         <>
           <p className="muted">Tap a workout to make it next. Finishing the next workout moves the routine along; doing a different one doesn't.</p>
           <ol className="list routine">
-            {r.templateIds.map((tid, i) => {
+            {r.templateIds.map((tid, i, all) => {
+              // Stable key (nth time this template appears) so a moved row keeps its node and can slide.
+              const key = `${tid}#${all.slice(0, i).filter(x => x === tid).length}`
+              const move = (by: -1 | 1) => {
+                flip.snapshot(key)
+                editRoutine(id, r => routineMove(r, i, by))
+              }
               const t = d.templates.find(t => t.id === tid)
               const name = t?.name ?? 'Deleted template'
               const isNext = i === r.next
               const at = t && lastDone(d, t.id)
               const cat = t && categoryName(d, t)
               return (
-                <li key={`${tid}-${i}`} className={`li ${isNext ? 'next' : ''}`}>
+                <li key={key} ref={flip.ref(key)} className={`li ${isNext ? 'next' : ''}`}>
                   <button
                     className="pick"
                     aria-pressed={isNext}
@@ -132,8 +140,8 @@ export function RoutineEdit({ id }: { id: string }) {
                       </small>
                     </span>
                   </button>
-                  <button className="iconbtn small" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => editRoutine(id, r => routineMove(r, i, -1))}>▲</button>
-                  <button className="iconbtn small" aria-label={`Move ${name} down`} disabled={i === r.templateIds.length - 1} onClick={() => editRoutine(id, r => routineMove(r, i, 1))}>▼</button>
+                  <button className="iconbtn small" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => move(-1)}>▲</button>
+                  <button className="iconbtn small" aria-label={`Move ${name} down`} disabled={i === r.templateIds.length - 1} onClick={() => move(1)}>▼</button>
                   <button className="iconbtn small" aria-label={`Remove ${name} from routine`} onClick={() => editRoutine(id, r => routineRemove(r, i))}>✕</button>
                 </li>
               )

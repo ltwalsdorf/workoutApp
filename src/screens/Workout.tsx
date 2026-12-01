@@ -118,17 +118,19 @@ export default function Workout({ id }: { id?: string }) {
 
   return (
     <>
-      <div className="appbar sticky">
-        {past && <button className="iconbtn" aria-label="Back to history" onClick={() => go('/history')}>←</button>}
-        <h1 className="small">{w.name}</h1>
-        {past ? (
-          <span className="time">{shortDate(w.startedAt)} · {duration(w)}</span>
-        ) : (
-          <Elapsed since={w.startedAt} />
-        )}
-      </div>
-      <div className="bar" role="progressbar" aria-label="Exercises done" aria-valuemin={0} aria-valuemax={w.exercises.length} aria-valuenow={doneCount}>
-        <i style={{ width: `${w.exercises.length ? (doneCount / w.exercises.length) * 100 : 0}%` }} />
+      <div className="appbar sticky stack">
+        <div className="appbar">
+          {past && <button className="iconbtn" aria-label="Back to history" onClick={() => go('/history')}>←</button>}
+          <h1 className="small">{w.name}</h1>
+          {past ? (
+            <span className="time">{shortDate(w.startedAt)} · {duration(w)}</span>
+          ) : (
+            <Elapsed since={w.startedAt} />
+          )}
+        </div>
+        <div className="bar" role="progressbar" aria-label="Exercises done" aria-valuemin={0} aria-valuemax={w.exercises.length} aria-valuenow={doneCount}>
+          <i style={{ width: `${w.exercises.length ? (doneCount / w.exercises.length) * 100 : 0}%` }} />
+        </div>
       </div>
 
       {w.exercises.length === 0 && <p className="empty">No exercises yet. Add one below.</p>}
