@@ -5,6 +5,7 @@ import {
   type Metric, type Target,
 } from '../logic'
 import { update, useData } from '../store'
+import ExerciseNameInput from '../ExerciseNameInput'
 
 interface Row {
   key: string
@@ -194,23 +195,18 @@ export default function TemplateEdit({ id }: { id: string }) {
 
       <div className="section-h"><h2>Exercises</h2></div>
 
-      <datalist id="exercise-names">
-        {d.exercises.map(e => <option key={e.id} value={e.name} />)}
-      </datalist>
-
       {rows.map((r, i) => (
         <div key={r.key} className="card">
           <div className="head">
-            <label className={`field ${bad(r, 'name')}`}>
-              <span>Exercise</span>
-              <input
-                id={`ex-name-${r.key}`}
-                list="exercise-names"
-                value={r.name}
-                onChange={e => setRowName(r.key, e.target.value)}
-                placeholder="e.g. Seated Cable Row"
-              />
-            </label>
+            <ExerciseNameInput
+              id={`ex-name-${r.key}`}
+              label="Exercise"
+              value={r.name}
+              exercises={d.exercises}
+              placeholder="e.g. Seated Cable Row"
+              onChange={v => setRowName(r.key, v)}
+              bad={!!bad(r, 'name')}
+            />
             <button className="iconbtn small" aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}>▲</button>
             <button className="iconbtn small" aria-label="Move down" disabled={i === rows.length - 1} onClick={() => move(i, 1)}>▼</button>
             <button

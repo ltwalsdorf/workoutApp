@@ -5,6 +5,7 @@ import {
   lastValues, moveExercise, parseTime, type Data, type Metric, type SetLog, type Target, type Workout as W,
 } from '../logic'
 import { update, useData } from '../store'
+import ExerciseNameInput from '../ExerciseNameInput'
 
 /** Edits the in-progress workout; saved immediately. */
 const edit = (change: (w: W, d: Data) => void) =>
@@ -299,16 +300,10 @@ function AddExercise({ data }: { data: Data }) {
   return (
     <div className="card add">
       <div className="row">
-        <label className="field">
-          <span>Add an exercise to this workout</span>
-          <input id="add-exercise" list="workout-exercise-names" value={name} onChange={e => setName(e.target.value)}
-            onKeyDown={e => e.key === 'Enter' && add()} placeholder="e.g. Hammer Curl" />
-        </label>
+        <ExerciseNameInput id="add-exercise" label="Add an exercise to this workout" value={name}
+          exercises={data.exercises} placeholder="e.g. Hammer Curl" onChange={setName} onEnter={add} />
         <button className="pill tonal" onClick={add} disabled={!name.trim()}>Add</button>
       </div>
-      <datalist id="workout-exercise-names">
-        {data.exercises.map(e => <option key={e.id} value={e.name} />)}
-      </datalist>
       {name.trim() && !existing && (
         <div className="toggles" role="group" aria-label="Track">
           <span>New exercise. Track: Sets +</span>
