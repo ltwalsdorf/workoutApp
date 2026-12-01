@@ -1,4 +1,4 @@
-# Mission
+# Lift: Mission
 
 **Make it effortless to know what to do in the gym today, do it, and remember how it went.**
 
@@ -17,7 +17,7 @@ One person lifting on a repeating program (e.g. Push / Pull / Legs, Upper / Lowe
 
 ## Guiding principles
 
-1. **Fast in the gym.** The active-workout screen matters most. Big tap targets, minimal typing, last-known values pre-filled so the common case is "tap to confirm."
+1. **Fast in the gym.** The active-workout screen matters most. Big tap targets, minimal typing, and last time's numbers shown right where you type today's.
 2. **Never lose a workout.** An in-progress workout persists through leaving the screen, closing the app, or the phone restarting. A workout is only finished when the user says it is.
 3. **Flexible, not fussy.** Exercises can track only what makes sense for them (sets only, reps, weight, time). Nothing is required beyond the number of sets.
 4. **Local and private.** All data is stored on the device. No sign-in, no network dependency. It works in a basement gym with no signal.
@@ -33,14 +33,14 @@ One person lifting on a repeating program (e.g. Push / Pull / Legs, Upper / Lowe
 | **Template** | A saved workout plan: an ordered list of exercises with targets, plus notes. Can be favorited and assigned a category. |
 | **Category** | A label for grouping templates (Upper, Lower, Push, Pull, etc.). User-defined. |
 | **Routine** | An ordered cycle of templates (e.g. Push → Pull → Legs → repeat). Drives the "next recommended workout." |
-| **Workout (log)** | One performed session on a given date, created from a template (or from scratch). Holds actual sets/reps/weight/time, completion state, order, and notes. |
+| **Workout (log)** | One performed session on a given date, created from a template or started empty. Holds actual sets/reps/weight/time, completion state, order, and notes. |
 
 ### Exercise tracking design
 
 Every exercise always has **sets**. Each exercise then turns on any combination of three optional metrics:
 
 - **Reps**
-- **Weight** (lbs by default; unit is a setting)
+- **Weight** (lbs)
 - **Time** (duration, e.g. 0:45)
 
 This covers every case in the spec with one model:
@@ -62,7 +62,9 @@ This covers every case in the spec with one model:
 
 **Last known values**
 
-When an exercise is logged with values, those become its "last known" values (e.g. `Leg Extension — 3 × 12 × 105 lbs`). They are shown when the exercise card is expanded during a workout and are used to pre-fill today's inputs.
+When an exercise is logged with values, those become its "last known" values (e.g. `Leg Extension — 3 × 12 × 105 lbs`). They are shown when the exercise card is expanded during a workout, and as grey hints inside today's empty inputs.
+
+Hints are never saved. Checking off an exercise without typing anything logs it as done with no values, and its last known values stay as they were.
 
 ---
 
@@ -77,12 +79,14 @@ When an exercise is logged with values, those become its "last known" values (e.
 
 ### Routines
 - Build a routine as an ordered list of templates
-- After a workout from the routine is finished, the next template in the routine becomes the recommendation
+- One active routine at a time
+- The recommendation moves to the next template only when the recommended workout is finished
+- Doing any other workout (including another template from the routine) leaves the recommendation where it is
+- **Skip** moves the recommendation to the next template without logging anything
 - The routine loops back to the start after the last template
-- The user can skip ahead or start any template without breaking the routine
 
 ### Active workout
-- Start from the recommended template, any template, or a past workout
+- Start from the recommended template, any template, a past workout, or an empty workout
 - Shows the list of exercises as cards
 - Tap a card to expand it: last known values, target ranges, and inputs for today's sets/reps/weight/time
 - Check off an exercise when done; it turns grey and stays in place
@@ -110,6 +114,10 @@ From top to bottom:
 4. **Past workouts** — the 3 most recent, each with its template's total log count, and a **More** button to the full history page
 5. **Routine** — make or edit the active routine
 
+A bottom navigation bar (Home, Templates, Routine, History) jumps to each full page.
+
+On first launch, with no templates yet, Home shows a **Create your first template** prompt. The app starts empty, with no sample data.
+
 ---
 
 ## Requirements
@@ -125,3 +133,8 @@ From top to bottom:
 - Exercise video/instruction library
 - Coaching or auto-progression suggestions
 - Wearable integrations
+- Dark mode
+- kg / lbs switching
+- More than one routine
+- Rest timer
+- Progress charts

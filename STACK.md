@@ -1,4 +1,4 @@
-# Tech Stack
+# Lift: Tech Stack
 
 A Progressive Web App (PWA) hosted on GitHub Pages and installed to the home screen of a Google Pixel 8 via Chrome. All data stays on the device. See [MISSION.md](MISSION.md) for what the app does.
 
@@ -22,6 +22,17 @@ A Progressive Web App (PWA) hosted on GitHub Pages and installed to the home scr
 Runtime dependencies: `react`, `react-dom`. Dev dependencies: `vite`, `@vitejs/plugin-react`, `vite-plugin-pwa`, `typescript`, `vitest`.
 
 No backend, no database server, no accounts.
+
+## Visual design: "Tonal"
+
+Feels like a built-in Pixel app ([mockups](https://claude.ai/artifact/KkwPmi2yRGuZ1jfxTqGpRg), option C).
+
+- **Font:** the phone's own Roboto (`Roboto, system-ui, sans-serif`). No web font download, so it works offline.
+- **Colors:** primary `#5b1a78`, primary container `#ecdcf3`, surface `#fdf7ff`, surface container `#f4ecf8`, text `#1e1a22`, muted text `#6b6271`
+- **Shapes:** 28px hero card, 20px cards and lists, pill buttons, 10px inputs
+- **Layout:** bottom navigation bar (Home, Templates, Routine, History); a floating Finish button on the workout screen
+- Done exercises turn grey; empty inputs show last time's values as grey hints (never saved)
+- Light theme only
 
 ## Hosting and deploys
 
@@ -48,7 +59,7 @@ No backend, no database server, no accounts.
   - `exercises`: name, enabled metrics (reps / weight / time), last known values
   - `templates`: name, category, favorite flag, notes, ordered exercise targets (ranges)
   - `categories`: user-defined labels (Upper, Lower, Push, Pull, …)
-  - `routine`: ordered template IDs, current position
+  - `routine`: ordered template IDs, index of the recommended template (moves only when that template is finished or skipped)
   - `workouts`: date, source template, status (in progress / finished), ordered exercise entries with per-set actuals, check-off state, notes
 - `version` is stored so a future format change can be migrated; no migration code until one is needed.
 - Size limit: localStorage holds about 5 MB. A logged workout is around 2 KB, so that is years of history. If it ever gets close, move the same document to IndexedDB.
