@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { go } from '../App'
-import { logCount, type Data, type Template } from '../logic'
+import { inProgress, logCount, startWorkout, type Data, type StartFrom, type Template } from '../logic'
 import { update, useData } from '../store'
 
 const initials = (name: string) =>
@@ -15,6 +15,12 @@ export default function Templates() {
   const shown = d.templates
     .filter(t => filter === 'all' || (filter === 'fav' ? t.favorite : t.categoryId === filter))
     .sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.name.localeCompare(b.name))
+
+  const busy = !!inProgress(d)
+  const start = (from: StartFrom) => {
+    update(d => void startWorkout(d, from))
+    go('/workout')
+  }
 
   const toggleFav = (id: string) =>
     update(d => {
@@ -63,6 +69,11 @@ export default function Templates() {
                       <small>{[cat, `${n} exercise${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</small>
                     </a>
                     {logged > 0 && <span className="count">{logged} logged</span>}
+                    {!busy && (
+                      <button className="pill tonal small" aria-label={`Start ${t.name}`} onClick={() => start({ templateId: t.id })}>
+                        Start
+                      </button>
+                    )}
                     <button
                       className={`iconbtn star ${t.favorite ? 'on' : ''}`}
                       aria-label={t.favorite ? `Unfavorite ${t.name}` : `Favorite ${t.name}`}
@@ -76,7 +87,10 @@ export default function Templates() {
               })}
             </div>
           )}
-          <a className="pill text" href="#/backup" style={{ alignSelf: 'center' }}>Backup &amp; restore</a>
+          <div className="actions" style={{ justifyContent: 'center' }}>
+            {!busy && <button className="pill text" onClick={() => start('empty')}>Start an empty workout</button>}
+            <a className="pill text" href="#/backup">Backup &amp; restore</a>
+          </div>
         </>
       )}
     </>

@@ -240,6 +240,18 @@ export function parseTime(text: string): number | undefined {
 
 export const formatTime = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
 
+export const formatSet = (s: SetLog) =>
+  [s.reps != null && `${s.reps}`, s.weight != null && `${s.weight} lbs`, s.time != null && formatTime(s.time)]
+    .filter(Boolean)
+    .join(' × ')
+
+/** Identical sets collapse to "3 × 10 × 120 lbs"; otherwise "10 × 120 lbs, 9 × 120 lbs". */
+export function formatSets(sets: SetLog[]): string {
+  const each = sets.map(formatSet)
+  if (each.length > 1 && each.every(s => s === each[0])) return `${each.length} × ${each[0]}`
+  return each.join(', ')
+}
+
 // ---------- Backup ----------
 
 /** Validates an imported backup before it replaces anything. Throws with a readable message. */

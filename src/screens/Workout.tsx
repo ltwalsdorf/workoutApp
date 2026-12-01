@@ -1,0 +1,291 @@
+import { useEffect, useState } from 'react'
+import { go } from '../App'
+import {
+  discardWorkout, findOrAddExercise, finishWorkout, formatRange, formatSets, formatTime, inProgress,
+  lastValues, moveExercise, parseTime, type Data, type Metric, type SetLog, type Target, type Workout as W,
+} from '../logic'
+import { update, useData } from '../store'
+
+/** Edits the in-progress workout; saved immediately. */
+const edit = (change: (w: W, d: Data) => void) =>
+  update(d => {
+    const w = inProgress(d)
+    if (w) change(w, d)
+  })
+
+const targetSummary = (t: Target | undefined) => {
+  if (!t) return 'Added this session'
+  return [
+    `${formatRange(t.sets)} × ${t.reps ? formatRange(t.reps) : 'sets'}`.replace(' × sets', ' sets'),
+    t.weight != null && `${t.weight} lbs`,
+    t.time != null && formatTime(t.time),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+
+function useMinutesSince(iso: string) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(t)
+  }, [])
+  return Math.max(0, Math.floor((now - Date.parse(iso)) / 60_000))
+}
+
+export default function Workout() {
+  const d = useData()
+  const w = inProgress(d)
+  const [open, setOpen] = useState<number | null>(null)
+  const [discardArmed, setDiscardArmed] = useState(false)
+
+  if (!w) {
+    return (
+      <>
+        <div className="appbar"><h1>Workout</h1></div>
+        <div className="empty">
+          <p>No workout in progress.</p>
+          <button className="pill" onClick={() => go('/templates')}>Choose a template</button>
+        </div>
+      </>
+    )
+  }
+
+  const doneCount = w.exercises.filter(e => e.done).length
+
+  const toggleDone = (i: number) => {
+    edit(w => (w.exercises[i].done = !w.exercises[i].done))
+    if (!w.exercises[i].done && open === i) setOpen(null) // collapse what was just checked off
+  }
+
+  const move = (i: number, by: -1 | 1) => {
+    edit(w => moveExercise(w, i, by))
+    if (open === i) setOpen(i + by)
+    else if (open === i + by) setOpen(i)
+  }
+
+  const finish = () => {
+    update(d => finishWorkout(d))
+    go('/templates')
+  }
+
+  const discard = () => {
+    if (!discardArmed) return setDiscardArmed(true)
+    update(discardWorkout)
+    go('/templates')
+  }
+
+  return (
+    <>
+      <div className="appbar sticky">
+        <h1 className="small">{w.name}</h1>
+        <Elapsed since={w.startedAt} />
+      </div>
+      <div className="bar" role="progressbar" aria-label="Exercises done" aria-valuemin={0} aria-valuemax={w.exercises.length} aria-valuenow={doneCount}>
+        <i style={{ width: `${w.exercises.length ? (doneCount / w.exercises.length) * 100 : 0}%` }} />
+      </div>
+
+      {w.exercises.length === 0 && <p className="empty">No exercises yet. Add one below.</p>}
+
+      {w.exercises.map((we, i) => {
+        const ex = d.exercises.find(e => e.id === we.exerciseId)
+        const name = ex?.name ?? 'Exercise'
+        const logged = we.sets.filter(s => s.reps != null || s.weight != null || s.time != null)
+        const isOpen = open === i
+        return (
+          <div key={`${we.exerciseId}-${i}`} className={`card ex ${we.done ? 'done' : ''} ${isOpen ? 'open' : ''}`}>
+            <div className="top">
+              <button
+                className={`cb ${we.done ? 'on' : ''}`}
+                role="checkbox"
+                aria-checked={we.done}
+                aria-label={`${name} done`}
+                onClick={() => toggleDone(i)}
+              >
+                {we.done ? '✓' : ''}
+              </button>
+              <button className="t" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : i)}>
+                <b>{name}</b>
+                <small>{we.done && logged.length ? formatSets(logged) : targetSummary(we.target)}</small>
+              </button>
+              <button className="iconbtn small" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => move(i, -1)}>▲</button>
+              <button className="iconbtn small" aria-label={`Move ${name} down`} disabled={i === w.exercises.length - 1} onClick={() => move(i, 1)}>▼</button>
+            </div>
+            {isOpen && ex && <ExerciseDetail index={i} data={d} workout={w} metrics={ex.metrics} onRemoved={() => setOpen(null)} />}
+          </div>
+        )
+      })}
+
+      <AddExercise data={d} />
+
+      <label className="field">
+        <span>Workout notes</span>
+        <textarea id="workout-notes" value={w.notes} onChange={e => edit(w => (w.notes = e.target.value))} placeholder="e.g. Left shoulder tight, went light on rows" />
+      </label>
+
+      <div className="actions">
+        <button className={`pill danger grow ${discardArmed ? 'armed' : ''}`} onClick={discard}>
+          {discardArmed ? 'Tap again to discard' : 'Discard workout'}
+        </button>
+      </div>
+
+      <div style={{ height: 64 }} aria-hidden="true" />{/* room above the floating Finish button */}
+      <button className="fab" onClick={finish}>Finish</button>
+    </>
+  )
+}
+
+function Elapsed({ since }: { since: string }) {
+  const m = useMinutesSince(since)
+  return <span className="time" aria-label={`${m} minutes elapsed`}>{m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${m % 60}m`}</span>
+}
+
+function ExerciseDetail({ index, data, workout, metrics, onRemoved }: {
+  index: number; data: Data; workout: W; metrics: Metric[]; onRemoved: () => void
+}) {
+  const we = workout.exercises[index]
+  const last = lastValues(data, we.exerciseId, workout.startedAt)
+  const [removeArmed, setRemoveArmed] = useState(false)
+
+  // Grey hint for each input: same set from last time, else its last set, else the template target.
+  const hint = (i: number, m: Metric): string => {
+    const s = last?.sets[i] ?? last?.sets[last.sets.length - 1]
+    if (m === 'reps') return s?.reps != null ? `${s.reps}` : we.target?.reps ? formatRange(we.target.reps) : ''
+    if (m === 'weight') return s?.weight != null ? `${s.weight}` : we.target?.weight != null ? `${we.target.weight}` : ''
+    return s?.time != null ? formatTime(s.time) : we.target?.time != null ? formatTime(we.target.time) : ''
+  }
+
+  const setValue = (i: number, m: Metric, v: number | undefined) =>
+    edit(w => {
+      const s = w.exercises[index].sets[i]
+      if (v == null) delete s[m]
+      else s[m] = v
+    })
+
+  const remove = () => {
+    if (!removeArmed) return setRemoveArmed(true)
+    edit(w => w.exercises.splice(index, 1))
+    onRemoved()
+  }
+
+  return (
+    <>
+      <div className="lastk">
+        <span>Last time{last ? ` · ${shortDate(last.date)}` : ''}</span>
+        <b>{last ? formatSets(last.sets) : 'Not logged yet'}</b>
+      </div>
+      {we.target?.notes && <p className="muted">{we.target.notes}</p>}
+
+      {metrics.length > 0 ? (
+        we.sets.map((s, i) => (
+          <div key={i} className="setrow">
+            <span className="n">Set {i + 1}</span>
+            {metrics.map(m => (
+              <NumberField key={m} id={`set-${index}-${i}-${m}`} metric={m} value={s[m]} hint={hint(i, m)} onChange={v => setValue(i, m, v)} />
+            ))}
+          </div>
+        ))
+      ) : (
+        <p className="muted">{we.sets.length} sets. Check it off when done.</p>
+      )}
+
+      <div className="actions">
+        <button className="pill text" onClick={() => edit(w => w.exercises[index].sets.push({}))}>+ Add set</button>
+        <button className="pill text" disabled={we.sets.length <= 1} onClick={() => edit(w => w.exercises[index].sets.pop())}>− Remove set</button>
+        <button className={`pill text ${removeArmed ? 'danger-text' : ''}`} onClick={remove}>
+          {removeArmed ? 'Tap again to remove' : 'Remove exercise'}
+        </button>
+      </div>
+    </>
+  )
+}
+
+const UNIT: Record<Metric, string> = { reps: 'reps', weight: 'lbs', time: 'time' }
+
+function parse(m: Metric, text: string): number | undefined | 'bad' {
+  const t = text.trim()
+  if (t === '') return undefined
+  if (m === 'time') return parseTime(t) ?? 'bad'
+  const n = Number(t)
+  if (!Number.isFinite(n) || n < 0 || (m === 'reps' && !Number.isInteger(n))) return 'bad'
+  return n
+}
+
+const show = (m: Metric, v: number | undefined) => (v == null ? '' : m === 'time' ? formatTime(v) : `${v}`)
+
+/** Keeps half-typed text (like "1:") locally; saves as soon as the text is a valid number. */
+function NumberField({ id, metric, value, hint, onChange }: {
+  id: string; metric: Metric; value: number | undefined; hint: string; onChange: (v: number | undefined) => void
+}) {
+  const [text, setText] = useState(show(metric, value))
+  const [focused, setFocused] = useState(false)
+  const shown = focused ? text : show(metric, value)
+  const bad = parse(metric, shown) === 'bad'
+  return (
+    <label className={`fld ${bad ? 'bad' : ''}`}>
+      <input
+        id={id}
+        inputMode={metric === 'weight' ? 'decimal' : metric === 'reps' ? 'numeric' : 'text'}
+        value={shown}
+        placeholder={hint}
+        aria-label={UNIT[metric]}
+        onFocus={() => { setText(show(metric, value)); setFocused(true) }}
+        onBlur={() => setFocused(false)}
+        onChange={e => {
+          setText(e.target.value)
+          const v = parse(metric, e.target.value)
+          if (v !== 'bad') onChange(v)
+        }}
+      />
+      <small>{UNIT[metric]}</small>
+    </label>
+  )
+}
+
+const DEFAULT_METRICS: Metric[] = ['reps', 'weight']
+
+function AddExercise({ data }: { data: Data }) {
+  const [name, setName] = useState('')
+  const [metrics, setMetrics] = useState<Metric[]>(DEFAULT_METRICS)
+  const existing = data.exercises.find(e => e.name.toLowerCase() === name.trim().toLowerCase())
+
+  const add = () => {
+    if (!name.trim()) return
+    edit((w, d) => {
+      const ex = findOrAddExercise(d, name, metrics)
+      w.exercises.push({ exerciseId: ex.id, sets: [{}, {}, {}] as SetLog[], done: false })
+    })
+    setName('')
+    setMetrics(DEFAULT_METRICS)
+  }
+
+  return (
+    <div className="card add">
+      <div className="row">
+        <label className="field">
+          <span>Add an exercise to this workout</span>
+          <input id="add-exercise" list="workout-exercise-names" value={name} onChange={e => setName(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && add()} placeholder="e.g. Hammer Curl" />
+        </label>
+        <button className="pill tonal" onClick={add} disabled={!name.trim()}>Add</button>
+      </div>
+      <datalist id="workout-exercise-names">
+        {data.exercises.map(e => <option key={e.id} value={e.name} />)}
+      </datalist>
+      {name.trim() && !existing && (
+        <div className="toggles" role="group" aria-label="Track">
+          <span>New exercise. Track: Sets +</span>
+          {(['reps', 'weight', 'time'] as Metric[]).map(m => (
+            <button key={m} className={`chip ${metrics.includes(m) ? 'on' : ''}`} aria-pressed={metrics.includes(m)}
+              onClick={() => setMetrics(ms => (ms.includes(m) ? ms.filter(x => x !== m) : [...ms, m]))}>
+              {m === 'reps' ? 'Reps' : m === 'weight' ? 'Weight' : 'Time'}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

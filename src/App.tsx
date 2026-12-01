@@ -2,6 +2,9 @@ import { useSyncExternalStore } from 'react'
 import Templates from './screens/Templates'
 import TemplateEdit from './screens/TemplateEdit'
 import Backup from './screens/Backup'
+import Workout from './screens/Workout'
+import { inProgress } from './logic'
+import { useData } from './store'
 import './styles.css'
 
 const useHashPath = () =>
@@ -27,11 +30,15 @@ export default function App() {
   if (section === 'templates' && id) screen = <TemplateEdit key={id} id={id} />
   else if (section === 'templates') screen = <Templates />
   else if (section === 'backup') screen = <Backup />
+  else if (section === 'workout') screen = <Workout />
   else screen = <Soon title={tabs.find(t => t.path === `/${section ?? ''}`)?.label ?? 'Lift'} />
 
   return (
     <>
-      <main>{screen}</main>
+      <main>
+        {section !== 'workout' && <ResumeBanner />}
+        {screen}
+      </main>
       <nav className="bottom">
         {tabs.map(t => (
           <a key={t.path} href={`#${t.path}`} className={`/${section ?? ''}` === t.path ? 'on' : ''}>
@@ -41,6 +48,18 @@ export default function App() {
         ))}
       </nav>
     </>
+  )
+}
+
+function ResumeBanner() {
+  const w = inProgress(useData())
+  if (!w) return null
+  const done = w.exercises.filter(e => e.done).length
+  return (
+    <a className="resume" href="#/workout">
+      <span><b>{w.name}</b> in progress · {done}/{w.exercises.length} done</span>
+      <span className="pill">Resume</span>
+    </a>
   )
 }
 

@@ -55,6 +55,8 @@ main {
 .pill.danger { background: transparent; color: var(--danger); border: 1px solid var(--outline); }
 .pill.danger.armed { background: var(--danger); color: #fff; border-color: var(--danger); }
 .pill:disabled { opacity: .5; }
+.pill.small { min-height: 36px; padding: 6px 14px; font-size: 14px; }
+.danger-text { color: var(--danger) !important; }
 
 .iconbtn {
   width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent;
@@ -130,6 +132,69 @@ a.pill { text-decoration: none; display: inline-flex; align-items: center; justi
 
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .actions .grow { flex: 1; }
+
+/* ---------- Workout ---------- */
+.time {
+  font-size: 13px; color: var(--primary); background: var(--primary-c); border-radius: 999px;
+  padding: 4px 10px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.bar { height: 6px; border-radius: 999px; background: var(--primary-c); overflow: hidden; flex: none; }
+.bar i { display: block; height: 100%; background: var(--primary); border-radius: 999px; transition: width .2s; }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+
+.card.ex { padding: 8px 8px 8px 12px; gap: 8px; }
+.card.ex .top { display: flex; align-items: center; gap: 6px; }
+.card.ex .t {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left;
+  background: none; border: 0; padding: 6px 4px; min-height: 48px; justify-content: center;
+}
+.card.ex .t b { font-weight: 500; font-size: 16px; }
+.card.ex .t small { color: var(--muted); font-size: 13px; }
+.cb {
+  width: 40px; height: 40px; flex: none; display: grid; place-items: center; background: none; border: 0; padding: 0;
+  font-size: 16px; color: #fff; position: relative;
+}
+.cb::before {
+  content: ''; position: absolute; width: 26px; height: 26px; border-radius: 8px; border: 2px solid #7d7184;
+  box-sizing: border-box; z-index: -1;
+}
+.cb { isolation: isolate; }
+.cb.on::before { background: var(--primary); border-color: var(--primary); }
+.card.ex.done { background: #f1edf3; border-color: #f1edf3; }
+.card.ex.done .t b, .card.ex.done .t small { color: #9a929f; }
+.card.ex.done .cb.on::before { background: #9a929f; border-color: #9a929f; }
+.card.ex.open { background: #fff; border-color: #d9bfe6; box-shadow: 0 2px 10px rgba(91, 26, 120, .10); }
+.lastk {
+  background: var(--surface-c); border-radius: 12px; padding: 8px 12px; font-size: 13px; color: #4d4553;
+  display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.lastk b { color: var(--on-primary-c); font-weight: 700; }
+.setrow { display: flex; gap: 8px; align-items: center; }
+.setrow .n { font-size: 12px; color: var(--muted); width: 40px; flex: none; }
+.fld {
+  flex: 1; min-width: 0; border: 1px solid var(--outline); border-radius: 10px; background: #fff;
+  display: flex; align-items: center; padding-right: 10px;
+}
+.fld:focus-within { outline: 2px solid var(--primary); border-color: transparent; }
+.fld.bad { border-color: var(--danger); }
+.fld.bad:focus-within { outline-color: var(--danger); }
+.fld input {
+  border: 0; background: none; min-width: 0; width: 100%; padding: 10px; font-size: 17px;
+  font-variant-numeric: tabular-nums; outline: none;
+}
+.fld input::placeholder { color: #b3aab8; }
+.fld small { font-size: 11px; color: var(--muted); }
+.card.add .row .pill { flex: none; }
+.fab {
+  position: fixed; right: max(16px, calc(50% - 284px)); bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  background: var(--primary); color: #fff; border: 0; border-radius: 16px; padding: 16px 24px;
+  font-weight: 500; font-size: 16px; box-shadow: 0 4px 14px rgba(91, 26, 120, .35); z-index: 2;
+}
+.resume {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; text-decoration: none;
+  background: var(--primary-c); color: var(--on-primary-c); border-radius: 16px; padding: 8px 8px 8px 16px; font-size: 14px;
+}
+.resume .pill { flex: none; }
 
 /* ---------- Bottom nav ---------- */
 nav.bottom {

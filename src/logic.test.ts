@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   deleteTemplate, discardWorkout, emptyData, findOrAddExercise, finishWorkout, inProgress, lastValues,
-  logCount, moveExercise, newId, parseBackup, parseRange, parseTime, formatTime, recommended, setRoutine,
+  logCount, moveExercise, newId, parseBackup, parseRange, parseTime, formatTime, formatSets, recommended, setRoutine,
   skipRecommended, startWorkout, type Data,
 } from './logic'
 
@@ -163,6 +163,13 @@ describe('parsing', () => {
     expect(parseTime('1:x')).toBeUndefined()
     expect(formatTime(90)).toBe('1:30')
     expect(formatTime(45)).toBe('0:45')
+  })
+
+  it('set summaries', () => {
+    expect(formatSets([{ reps: 10, weight: 120 }, { reps: 10, weight: 120 }, { reps: 10, weight: 120 }])).toBe('3 × 10 × 120 lbs')
+    expect(formatSets([{ reps: 10, weight: 120 }, { reps: 9, weight: 120 }])).toBe('10 × 120 lbs, 9 × 120 lbs')
+    expect(formatSets([{ time: 45 }, { time: 45 }])).toBe('2 × 0:45')
+    expect(formatSets([{ weight: 90 }])).toBe('90 lbs')
   })
 
   it('backups round-trip and bad files are rejected', () => {
