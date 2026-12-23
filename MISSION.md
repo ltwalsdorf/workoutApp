@@ -64,7 +64,7 @@ This covers every case in the spec with one model:
 
 When an exercise is logged with values, those become its "last known" values (e.g. `Leg Extension — 3 × 12 × 105 lbs`). They are shown when the exercise card is expanded during a workout, and as grey hints inside today's empty inputs.
 
-Hints are never saved. Checking off an exercise without typing anything logs it as done with no values, and its last known values stay as they were.
+Hints are saved only when explicitly accepted. Checking off an exercise copies every available numeric hint into the blank set inputs, preserving values already entered. Fields without numeric predictions remain blank.
 
 ---
 
@@ -91,7 +91,7 @@ Hints are never saved. Checking off an exercise without typing anything logs it 
 - Shows the list of exercises as cards
 - Tap a card to expand it: last known values, target ranges, and inputs for today's sets/reps/weight/time
 - Timed exercises have a compact countdown in the expanded card, with an editable duration, start/pause/reset, and visual completion. The deadline survives collapsing the card, backgrounding, and reloading the active workout; timers never log set values automatically.
-- Check off an exercise when done; it turns grey and stays in place
+- Check off an exercise when done; it fills empty fields from the predictions, turns grey and stays in place
 - Reorder exercises with up/down buttons (the order you actually did them is saved)
 - Add or remove exercises for this session only, without changing the template
 - Workout-level notes

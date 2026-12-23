@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { go } from '../App'
 import {
   discardWorkout, findOrAddExercise, finishWorkout, formatRange, formatSet, formatSets, formatTime, inProgress,
-  lastValues, moveExercise, parseTime, suggestion, type Data, type Metric, type SetLog, type Target, type Workout as W,
+  lastValues, moveExercise, parseTime, suggestion, toggleExerciseDone, type Data, type Metric, type SetLog, type Target, type Workout as W,
 } from '../logic'
 import { update, useData } from '../store'
 import ExerciseNameInput from '../ExerciseNameInput'
@@ -100,11 +100,7 @@ export default function Workout({ id }: { id?: string }) {
   })
 
   const toggleDone = (i: number) => {
-    edit(w => {
-      const exercise = w.exercises[i]
-      exercise.done = !exercise.done
-      if (exercise.done) delete exercise.timer
-    })
+    edit((w, d) => toggleExerciseDone(d, w, i))
     if (!w.exercises[i].done && open === i) setOpen(null) // collapse what was just checked off
   }
 

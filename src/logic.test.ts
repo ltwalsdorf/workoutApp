@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   deleteTemplate, discardWorkout, emptyData, findOrAddExercise, finishWorkout, inProgress, lastValues,
   logCount, moveExercise, newId, parseBackup, parseRange, parseTime, formatTime, formatSets, recommended, addRoutine,
-  skipRecommended, startWorkout, suggestion, routineAdd, routineMove, routineRemove, routineSetNext, lastDone, type Data,
+  skipRecommended, startWorkout, suggestion, toggleExerciseDone, routineAdd, routineMove, routineRemove, routineSetNext, lastDone, type Data,
 } from './logic'
 
 function ppl() {
@@ -242,6 +242,55 @@ describe('set suggestions', () => {
     expect(suggestion([{}], 0, 'reps', undefined, target)).toBeUndefined()
     expect(suggestion([{}], 0, 'reps', undefined, { ...target, reps: { min: 10, max: 10 } })).toBe(10)
     expect(suggestion([{}], 0, 'time', undefined, undefined)).toBeUndefined()
+  })
+})
+
+describe('exercise completion', () => {
+  it('fills each blank with its currently displayed prediction, preserving manual values and zero', () => {
+    const { d, push } = ppl()
+    const past = startWorkout(d, { templateId: push.id }, '2026-11-01')
+    past.exercises[0].sets = [{ reps: 10, weight: 120 }, { reps: 8, weight: 125 }, { reps: 6, weight: 130 }]
+    finishWorkout(d, '2026-11-01T01:00:00Z')
+    const w = startWorkout(d, { templateId: push.id }, '2026-11-02')
+    const we = w.exercises[0]
+    we.sets = [{}, { reps: 0 }, { weight: 140 }]
+    toggleExerciseDone(d, w, 0)
+    expect(we.done).toBe(true)
+    expect(we.sets).toEqual([{ reps: 10, weight: 120 }, { reps: 0, weight: 125 }, { reps: 0, weight: 140 }])
+    toggleExerciseDone(d, w, 0)
+    expect(we.done).toBe(false)
+    expect(we.sets[1]).toEqual({ reps: 0, weight: 125 })
+  })
+
+  it('accepts distinct historical predictions even when the whole card is empty', () => {
+    const { d, push, row } = ppl()
+    const past = startWorkout(d, { templateId: push.id }, '2026-11-01')
+    const historicalSets = [{ reps: 10, weight: 120 }, { reps: 8, weight: 125 }, { reps: 6, weight: 130 }]
+    past.exercises[0].sets = historicalSets
+    finishWorkout(d, '2026-11-01T01:00:00Z')
+    const w = startWorkout(d, { templateId: push.id }, '2026-11-02')
+    toggleExerciseDone(d, w, 0)
+    expect(w.exercises[0].sets).toEqual(historicalSets)
+    finishWorkout(d, '2026-11-02T01:00:00Z')
+    expect(lastValues(d, row.id)?.sets).toEqual(historicalSets)
+  })
+
+  it('uses earlier entered sets and targets, including time, but never invents values for unspecified fields', () => {
+    const { d, push, row } = ppl()
+    row.metrics = ['reps', 'weight', 'time']
+    Object.assign(push.exercises[0], { reps: { min: 8, max: 12 }, time: 45 })
+    const w = startWorkout(d, { templateId: push.id })
+    w.exercises[0].sets = [{ weight: 100 }, {}, {}]
+    toggleExerciseDone(d, w, 0)
+    expect(w.exercises[0].sets).toEqual([{ weight: 100, time: 45 }, { weight: 100, time: 45 }, { weight: 100, time: 45 }])
+  })
+
+  it('checks off sets-only exercises without adding untracked metrics', () => {
+    const { d, push, row } = ppl()
+    row.metrics = []
+    const w = startWorkout(d, { templateId: push.id })
+    toggleExerciseDone(d, w, 0)
+    expect(w.exercises[0]).toMatchObject({ done: true, sets: [{}, {}, {}] })
   })
 })
 

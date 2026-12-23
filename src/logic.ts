@@ -107,7 +107,7 @@ const hasValue = (s: SetLog) => s.reps != null || s.weight != null || s.time != 
 
 /**
  * Most recent logged values for an exercise from finished workouts. Empty sets are ignored,
- * so checking an exercise off without values leaves the previous numbers in place.
+ * so a workout with no logged values leaves the previous numbers in place.
  * `before` limits the search to workouts started earlier (for viewing an old workout).
  */
 export function lastValues(
@@ -212,6 +212,28 @@ export function suggestion(
 }
 
 // ---------- Workouts ----------
+
+/** Checking off an exercise accepts every available numeric hint, without changing
+ * entered values. Compute all hints before filling so that accepting a hint in
+ * one row cannot change the prediction that was displayed in a later row. */
+export function toggleExerciseDone(d: Data, w: Workout, index: number) {
+  const we = w.exercises[index]
+  we.done = !we.done
+  if (!we.done) return
+  const metrics = d.exercises.find(e => e.id === we.exerciseId)?.metrics ?? []
+  const last = lastValues(d, we.exerciseId, w.startedAt)?.sets
+  we.sets = we.sets.map((s, i) => {
+    const filled = { ...s }
+    for (const m of metrics) {
+      if (s[m] != null) continue
+      const v = suggestion(we.sets, i, m, last, we.target)
+      if (v != null) filled[m] = v
+    }
+    return filled
+  })
+  delete we.timer
+}
+
 
 export const inProgress = (d: Data) => d.workouts.find(w => !w.finishedAt)
 
