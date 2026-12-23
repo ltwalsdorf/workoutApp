@@ -8,6 +8,8 @@ import { update, useData } from '../store'
 import ExerciseNameInput from '../ExerciseNameInput'
 import { startAndOpen } from './Templates'
 import { useFlip } from '../useFlip'
+import ExerciseTimer from '../ExerciseTimer'
+import { initialTimerDuration } from '../timerLogic'
 
 type Edit = (change: (w: W, d: Data) => void) => void
 
@@ -98,7 +100,11 @@ export default function Workout({ id }: { id?: string }) {
   })
 
   const toggleDone = (i: number) => {
-    edit(w => (w.exercises[i].done = !w.exercises[i].done))
+    edit(w => {
+      const exercise = w.exercises[i]
+      exercise.done = !exercise.done
+      if (exercise.done) delete exercise.timer
+    })
     if (!w.exercises[i].done && open === i) setOpen(null) // collapse what was just checked off
   }
 
@@ -186,6 +192,12 @@ export default function Workout({ id }: { id?: string }) {
               <button className="iconbtn small" aria-label={`Move ${name} up`} disabled={i === 0} onClick={() => move(i, -1)}>▲</button>
               <button className="iconbtn small" aria-label={`Move ${name} down`} disabled={i === w.exercises.length - 1} onClick={() => move(i, 1)}>▼</button>
             </div>
+            {!past && !we.done && ex?.metrics.includes('time') && (
+              <div hidden={!isOpen}>
+                <ExerciseTimer name={name} defaultDuration={initialTimerDuration(we.target, we.sets, lastValues(d, we.exerciseId, w.startedAt)?.sets)}
+                  saved={we.timer} onChange={timer => edit(w => { w.exercises[i].timer = timer })} />
+              </div>
+            )}
             {isOpen && ex && <ExerciseDetail index={i} data={d} workout={w} edit={edit} metrics={ex.metrics} onRemoved={() => setOpen(null)} />}
           </div>
         )

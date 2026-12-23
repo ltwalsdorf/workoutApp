@@ -1,3 +1,5 @@
+import type { ExerciseTimerState } from './timerLogic'
+
 // Data model and business rules. Functions that change data mutate a draft
 // passed in by store.update(), so they stay plain and easy to test.
 
@@ -56,6 +58,7 @@ export interface WorkoutExercise {
   target?: Target // copied from the template so later template edits don't rewrite history
   sets: SetLog[]
   done: boolean
+  timer?: ExerciseTimerState // transient, only for the active workout
 }
 
 export interface Workout {
@@ -258,6 +261,7 @@ export function finishWorkout(d: Data, now = new Date().toISOString()) {
   if (!w) return
   const advance = w.templateId ? d.routines.filter(r => recommended(d, r)?.id === w.templateId) : []
   w.finishedAt = now
+  for (const exercise of w.exercises) delete exercise.timer
   advance.forEach(skipRecommended)
 }
 

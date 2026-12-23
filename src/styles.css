@@ -290,3 +290,28 @@ nav.bottom a i {
 }
 nav.bottom a.on { color: var(--text); }
 nav.bottom a.on i { background: var(--primary-c); color: var(--on-primary-c); }
+
+/* Compact duration timer: independent of the expanded set editor. */
+.exercise-timer {
+  margin: 0 4px 2px 0; padding: 9px; border: 1px solid var(--primary-c);
+  border-radius: 14px; background: var(--surface-hi); display: flex; flex-direction: column; gap: 7px;
+}
+.exercise-timer.complete { background: var(--primary-c); border-color: var(--primary); }
+.timer-controls { display: flex; align-items: center; gap: 7px; }
+.timer-clock {
+  display: grid; place-items: center; width: 78px; min-width: 0; flex: 0 1 78px; min-height: 44px;
+  background: var(--primary-c); color: var(--primary); border: 0; border-radius: 999px;
+  font-size: 22px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums;
+}
+input.timer-clock { padding: 0 6px; }
+.timer-start { flex: 1; min-width: 0; padding-inline: 8px; white-space: nowrap; }
+.timer-reset { padding-inline: 14px; white-space: nowrap; }
+.timer-track { height: 4px; border-radius: 99px; overflow: hidden; background: var(--primary-c); }
+.timer-track i { display: block; height: 100%; border-radius: 99px; background: var(--primary); }
+.timer-status { font-size: 13px; color: var(--muted); text-align: center; }
+.exercise-timer.complete .timer-status { color: var(--primary); font-weight: 600; }
+@media (max-width: 340px) {
+  .timer-reset { padding-inline: 9px; }
+  .timer-start { padding-inline: 5px; }
+  .timer-clock { font-size: 19px; flex-basis: 65px; }
+}
